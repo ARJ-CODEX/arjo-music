@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0e">
+<meta name="description" content="ARJO Music for Android by A.R.J: a polished offline player for your own audio files, with playlists, equalizer, visualizer, waveform and lyrics.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>ARJO Music</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bg-orbs" aria-hidden="true"><span class="orb orb-a"></span><span class="orb orb-b"></span><span class="orb orb-c"></span></div>
+<header id="topbar">
+  <button id="menuBtn" class="icon-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="drawer">☰</button>
+  <div class="brand">
+    <img src="icon-192.png" alt="" width="46" height="46">
+    <span class="brand-text"><strong>ARJO <em>Music</em></strong><small>ARJO · A.R.J · YOUR FILES, YOUR STAGE</small></span>
+  </div>
+  <div class="top-actions">
+    <button id="sleepBtn" class="icon-btn" type="button" aria-label="Sleep timer" title="Sleep timer">◐</button>
+    <button id="importBtn" class="primary-btn" type="button">＋ Import music</button>
+  </div>
+</header>
+
+
+<div id="drawerScrim" hidden></div>
+<aside id="drawer" aria-label="Main menu" aria-hidden="true" inert>
+  <div class="drawer-head">
+    <img src="icon-192.png" alt="" width="52" height="52">
+    <span class="brand-text"><strong>ARJO <em>Music</em></strong><small>ARJO · A.R.J</small></span>
+    <button id="drawerClose" class="icon-btn" type="button" aria-label="Close menu">✕</button>
+  </div>
+  <nav class="drawer-nav">
+    <button data-drawer-view="library" type="button"><span>♫</span>Library</button>
+    <button data-drawer-view="playlists" type="button"><span>☰</span>Playlists</button>
+    <button data-drawer-view="now" type="button"><span>◉</span>Now Playing</button>
+    <button data-drawer-view="more" type="button"><span>◆</span>More &amp; stats</button>
+  </nav>
+  <div class="drawer-sep"></div>
+  <nav class="drawer-nav">
+    <button id="drawerImport" type="button"><span>＋</span>Import music</button>
+    <button id="drawerTone" type="button"><span>▶</span>Generated test tone</button>
+    <button id="drawerSleep" type="button"><span>◐</span>Sleep timer</button>
+    <button id="drawerGuide" type="button"><span>?</span>User guide</button>
+    <button id="drawerAbout" type="button"><span>★</span>About &amp; Pro</button>
+  </nav>
+  <p class="drawer-foot">Your files, your stage.<br>Offline · No account · by A.R.J<br>
+  <a href="https://github.com/ARJ-CODEX" target="_blank" rel="noopener">github.com/ARJ-CODEX</a></p>
+</aside>
+
+<main id="main">
+  <!-- LIBRARY -->
+  <section id="view-library" class="view active" aria-label="Library">
+    <div class="hero">
+      <div class="hero-disc" aria-hidden="true"><span class="hero-label">▶</span></div>
+      <div class="hero-copy">
+        <h1>Your music, center stage.</h1>
+        <p id="heroStats">Import audio files from this phone. Everything stays on the device — no account, no streaming, no tracking.</p>
+        <div class="hero-actions">
+          <button id="heroImportBtn" class="primary-btn" type="button">Import audio files</button>
+          <button id="testToneBtn" class="ghost-btn" type="button">▶ Generated test tone</button>
+          <button id="shuffleAllBtn" class="ghost-btn" type="button">⤨ Shuffle all</button>
+        </div>
+      </div>
+      <div class="hero-eq" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    </div>
+
+    <div class="toolbar">
+      <label class="search-box"><span aria-hidden="true">⌕</span>
+        <input id="searchInput" type="search" lang="en" dir="ltr" placeholder="Search title, artist, album…" autocomplete="off" aria-label="Search library">
+      </label>
+      <label class="sort-box"><span>Sort</span>
+        <select id="sortSelect" aria-label="Sort library">
+          <option value="added">Recently added</option>
+          <option value="title">Title A–Z</option>
+          <option value="artist">Artist A–Z</option>
+          <option value="duration">Longest</option>
+          <option value="plays">Most played</option>
+          <option value="recent">Recently played</option>
+        </select>
+      </label>
+    </div>
+    <div class="chips" role="tablist" aria-label="Library filter">
+      <button class="chip active" data-filter="all" type="button" role="tab" aria-selected="true">All tracks</button>
+      <button class="chip" data-filter="favorites" type="button" role="tab" aria-selected="false">♥ Favorites</button>
+      <button class="chip" data-filter="recent" type="button" role="tab" aria-selected="false">◷ Recently played</button>
+    </div>
+    <div id="trackList" class="track-list" aria-live="polite"></div>
+  </section>
+
+  <!-- PLAYLISTS -->
+  <section id="view-playlists" class="view" aria-label="Playlists" hidden>
+    <div class="section-head">
+      <div><h2>Playlists</h2><p>Build sets for focus, training, driving — anything.</p></div>
+      <button id="newPlaylistBtn" class="primary-btn" type="button">＋ New playlist</button>
+    </div>
+    <div id="playlistList" class="playlist-grid"></div>
+    <div id="playlistDetail" hidden></div>
+  </section>
+
+  <!-- NOW PLAYING -->
+  <section id="view-now" class="view" aria-label="Now playing" hidden>
+    <div class="now-wrap">
+      <div class="stage">
+        <canvas id="vizCanvas" width="720" height="220" aria-hidden="true"></canvas>
+        <div id="vinyl" class="vinyl" aria-hidden="true">
+          <span class="groove g1"></span><span class="groove g2"></span><span class="groove g3"></span>
+          <span class="vinyl-label"><span id="vinylInitial">♪</span></span>
+          <span class="vinyl-shine"></span>
+        </div>
+        <div class="tonearm" aria-hidden="true"><span></span></div>
+        <div class="stage-eq" id="stageEq" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      </div>
+      <div class="now-meta">
+        <h2 id="nowTitle">Nothing playing yet</h2>
+        <p id="nowArtist">Import a track or play the generated test tone.</p>
+        <p id="nowBadges" class="badges"></p>
+      </div>
+      <canvas id="waveCanvas" width="720" height="96" role="slider" aria-label="Waveform seek bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0:00 of 0:00" tabindex="0"></canvas>
+      <div class="seek-row">
+        <span id="timeNow">0:00</span>
+        <input id="seekSlider" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek" aria-valuetext="0:00 of 0:00">
+        <span id="timeTotal">0:00</span>
+      </div>
+      <div class="controls">
+        <button id="shuffleBtn" class="ctl toggle" type="button" aria-label="Shuffle" aria-pressed="false" title="Shuffle">⤨</button>
+        <button id="prevBtn" class="ctl" type="button" aria-label="Previous track">⏮</button>
+        <button id="playBtn" class="play-main" type="button" aria-label="Play">▶</button>
+        <button id="nextBtn" class="ctl" type="button" aria-label="Next track">⏭</button>
+        <button id="repeatBtn" class="ctl toggle" type="button" aria-label="Repeat mode" aria-pressed="false" title="Repeat">↻</button>
+      </div>
+      <div class="sub-controls">
+        <button id="favNowBtn" class="pill-btn" type="button">♡ Favorite</button>
+        <button id="speedBtn" class="pill-btn" type="button">1× speed</button>
+        <button id="queueBtn" class="pill-btn" type="button">☰ Queue</button>
+        <button id="lyricsBtn" class="pill-btn" type="button">✎ Lyrics</button>
+      </div>
+      <div class="panel" id="queuePanel" hidden>
+        <div class="panel-head"><h3>Up next</h3>
+          <span><button id="queueClearBtn" class="ghost-btn small" type="button">Clear queue</button>
+          <button class="icon-btn panel-close" data-close="queuePanel" type="button" aria-label="Close queue">✕</button></span>
+        </div>
+        <div id="queueList"></div>
+      </div>
+      <div class="panel" id="lyricsPanel" hidden>
+        <div class="panel-head"><h3>Lyrics &amp; notes</h3>
+          <button class="icon-btn panel-close" data-close="lyricsPanel" type="button" aria-label="Close lyrics">✕</button></div>
+        <p class="panel-note">Paste or write lyrics for this track. They are stored only on this phone, with the track.</p>
+        <textarea id="lyricsText" rows="8" lang="en" dir="ltr" placeholder="Write or paste lyrics for this track…" aria-label="Lyrics for current track"></textarea>
+        <button id="lyricsSaveBtn" class="primary-btn" type="button">Save lyrics</button>
+      </div>
+      <div class="panel eq-panel">
+        <div class="panel-head"><h3>Equalizer</h3><span id="eqPresetName" class="badge-gold">Flat</span></div>
+        <div id="eqPresets" class="chips wrap"></div>
+        <div id="eqSliders" class="eq-sliders"></div>
+        <div class="volume-row">
+          <label for="volumeSlider">Volume</label>
+          <input id="volumeSlider" type="range" min="0" max="100" value="90" aria-label="Volume">
+          <span id="volumeVal">90%</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MORE -->
+  <section id="view-more" class="view" aria-label="More" hidden>
+    <div class="section-head"><div><h2>More</h2><p>Stats, backup, guide and settings.</p></div></div>
+    <div id="statsGrid" class="stats-grid"></div>
+    <div class="panel">
+      <div class="panel-head"><h3>Top tracks</h3></div>
+      <div id="topTracks"><p class="panel-note">Play some music and your most-played tracks will appear here.</p></div>
+    </div>
+    <div class="menu-list">
+      <button class="menu-item" id="guideBtn" type="button"><span>?</span><strong>User guide</strong><small>Every feature, explained inside the app</small></button>
+      <button class="menu-item" id="backupExportBtn" type="button"><span>⤓</span><strong>Export backup</strong><small>Playlists, favorites, lyrics, settings (no audio files)</small></button>
+      <button class="menu-item" id="backupImportBtn" type="button"><span>⤒</span><strong>Import backup</strong><small>Restore by matching your re-imported files</small></button>
+      <button class="menu-item" id="playlistImportBtn" type="button"><span>☰</span><strong>Import playlist</strong><small>ARJO Music JSON or M3U file</small></button>
+      <button class="menu-item" id="aboutBtn" type="button"><span>◆</span><strong>About &amp; Pro</strong><small>ARJO Music by A.R.J · sponsor &amp; Pro plans</small></button>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>Settings</h3></div>
+      <label class="switch-row"><span><strong>Visualizer</strong><small>Animated spectrum bars while playing</small></span>
+        <input id="vizToggle" type="checkbox" checked></label>
+      <label class="switch-row"><span><strong>Reduced motion</strong><small>Calm the vinyl, orbs and transitions</small></span>
+        <input id="motionToggle" type="checkbox"></label>
+      <label class="switch-row danger-row"><span><strong>Clear library</strong><small>Remove all imported tracks from this phone</small></span>
+        <button id="clearLibraryBtn" class="ghost-btn small danger" type="button">Clear…</button></label>
+    </div>
+    <p class="foot-note">ARJO Music 1.0.0 · Android · by A.R.J<br>
+    <a href="https://github.com/ARJ-CODEX" target="_blank" rel="noopener">github.com/ARJ-CODEX</a> · Proprietary A.R.J license</p>
+  </section>
+</main>
+
+<div id="miniPlayer" hidden>
+  <button id="miniOpen" type="button" aria-label="Open now playing">
+    <span class="mini-disc" aria-hidden="true">♪</span>
+    <span class="mini-meta"><strong id="miniTitle">—</strong><small id="miniArtist">—</small></span>
+  </button>
+  <span class="mini-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+  <button id="miniPrev" class="icon-btn" type="button" aria-label="Previous">⏮</button>
+  <button id="miniPlay" class="mini-play" type="button" aria-label="Play or pause">▶</button>
+  <button id="miniNext" class="icon-btn" type="button" aria-label="Next">⏭</button>
+  <span id="miniProgress" aria-hidden="true"></span>
+</div>
+
+<nav id="bottomNav" aria-label="Main">
+  <button data-view="library" class="active" type="button"><span>♫</span>Library</button>
+  <button data-view="playlists" type="button"><span>☰</span>Playlists</button>
+  <button data-view="now" type="button"><span>◉</span>Now Playing</button>
+  <button data-view="more" type="button"><span>◆</span>More</button>
+</nav>
+
+<div id="modalScrim" hidden>
+  <div id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head"><h3 id="modalTitle">—</h3>
+      <button id="modalClose" class="icon-btn" type="button" aria-label="Close">✕</button></div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<input id="audioInput" type="file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.wav,.flac,.webm" multiple hidden>
+<input id="backupInput" type="file" accept=".json,application/json" hidden>
+<input id="playlistInput" type="file" accept=".json,.m3u,.m3u8,application/json,audio/x-mpegurl" hidden>
+<audio id="audioEl" preload="metadata"></audio>
+
+<script src="core.js"></script>
+<script src="peaks-wasm.js"></script>
+<script src="guide.js"></script>
+<script src="locale-en.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

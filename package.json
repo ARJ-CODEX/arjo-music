@@ -1,0 +1,17 @@
+{
+  "author": "A.R.J",
+  "description": "ARJO Music for Android: a polished offline player for your own audio files, by A.R.J.",
+  "homepage": "https://github.com/ARJ-CODEX",
+  "license": "SEE LICENSE IN LICENSE",
+  "name": "arjo-music",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ARJ-CODEX/arjo-music.git"
+  },
+  "scripts": {
+    "test": "node --test tests/arjo-music.test.mjs",
+    "smoke": "node tests/browser-check.mjs"
+  },
+  "version": "1.0.0"
+}

@@ -1,0 +1,36 @@
+# Changelog
+
+## 1.0.0 (heavy-test hardening)
+
+- Fixed modal handler accumulation that duplicated queue entries and
+  silently dropped playlist adds on reopen.
+- Android export now uses the system save dialog (WebView cannot download
+  blob URLs); navigation scheme whitelist; file access hardened.
+- Hostile-input fixes: M3U line injection via metadata, `__proto__` /
+  `constructor` ids, EQ preset validation, backup/playlist import size caps.
+- ID3: v2.2 frames, extended headers, unsynchronisation, UTF-16BE BOM,
+  genre codes, multi-value artists.
+- EQ Custom preset survives reload; volume no longer double-attenuated;
+  plays counted only when audio starts; broken tracks skipped safely.
+- Removed tracks no longer resurrect from late waveform analysis; storage
+  failures are reported instead of silent.
+- Modal focus trap + focus restore, drawer inert, history/back discipline,
+  reduced-motion completeness, 320 px controls, larger touch targets.
+- Faster import (WAV duration fast path, parallel probes), waveform memory
+  gates by duration, search digit normalization.
+
+## 1.0.0
+
+- First release of ARJO Music for Android by A.R.J.
+- Offline library with multi-file import, ID3 metadata, search, sorting,
+  favorites and recently played.
+- Now Playing stage with spinning vinyl, tonearm, spectrum visualizer,
+  waveform seeking (Rust/WASM peaks + loudness, JS fallback) and animated
+  equalizer bars.
+- Playlists with JSON/M3U export-import, queue, shuffle, repeat, speed,
+  sleep timer, lyrics, stats, backup export/import.
+- 5-band equalizer with ten presets and safety limiter.
+- Hamburger drawer, mini player, reduced-motion support, in-app guide.
+- Hardened Android shell: predictive back, lifecycle teardown,
+  file-chooser callback cleanup, dex completeness verification,
+  runtime-only asset whitelist. Signed with the A.R.J release key.
