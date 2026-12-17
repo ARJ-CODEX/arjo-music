@@ -2,6 +2,7 @@
 (function (root) {
   "use strict";
   root.ArjoMusicGuide = [
+    { title: "Download", body: ["Current version: 1.0.1 (2026-12-17)", "Official downloads: GitHub Releases: https://github.com/ARJ-CODEX/arjo-music/releases (tag v1.0.1)", "Version 1.0.1 is a native Android release by A.R.J. Download ARJO-Music-1.0.1-android.apk from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.", "Verify before installing", "Download only from the official GitHub Releases page above. Verify the SHA-256 checksum of every downloaded asset against SHA256SUMS published with this release before installing; checksum verification does not replace code signing. No Pro checkout, sponsor link, crypto gateway, or wallet address is configured in this release, and no payment is taken in the app. The free version is complete. See CHANGELOG.md for version history and update notes. Back up or export your data before updating when the app provides an export option."] },
     { title: "Start in one minute", body: [
       "Tap Import music and choose audio files from this phone. You can select many files at once.",
       "Tap a track to play it. The mini player stays at the bottom while you browse; tap it to open the full Now Playing stage.",
@@ -53,6 +54,9 @@
       "Library empty after reinstall: app storage was cleared. Re-import your files, then restore your backup to recover playlists and favorites." ] },
     { title: "Pro and sponsoring", body: [
       "ARJO Music's core player is complete and free. A Pro tier (native background playback with lock-screen controls, advanced library tools) and sponsor options are being prepared by A.R.J; see About and Pro in More.",
-      "There is no fake checkout in the app: nothing can be bought until an official payment path is announced at github.com/ARJ-CODEX." ] }
+      "There is no fake checkout in the app: nothing can be bought until an official payment path is announced at github.com/ARJ-CODEX." ] },
+    { title: "Back button", body: [
+      "Pressing Android Back on the main screen asks Stay or Exit before ARJO Music closes.",
+      "Inside the app, Back closes the open panel or returns to the previous screen immediately. Edit-track and edit-playlist dialogs ask before discarding unsaved edits, and the exit prompt warns while music is playing." ] }
   ];
 })(typeof self !== "undefined" ? self : this);

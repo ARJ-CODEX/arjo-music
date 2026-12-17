@@ -15,7 +15,7 @@ JAR = NB / "toolchain/android-sdk/platforms/android-35/android.jar"
 JDK = NB / "toolchain/jdk21"
 SIGN = ROOT / "native-signing"
 EXPECTED = "9aa27638b892a5b50a9501d4039a158b54abbb75e5b633234c76dacfa7e9afdc"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 PKG = "com.arj.arjomusic"
 import os
 env = dict(os.environ, JAVA_HOME=str(JDK),
@@ -110,7 +110,7 @@ def main():
     pkg_info = re.search(
         r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'",
         badging).groups()
-    assert pkg_info == (PKG, "10000", VERSION), pkg_info
+    assert pkg_info == (PKG, "10001", VERSION), pkg_info
     final_dex = {c for c in dex_classes(dest)
                  if c.startswith("L" + PKG.replace(".", "/") + "/")}
     assert final_dex == expected, (final_dex, expected)
@@ -121,7 +121,7 @@ def main():
 
     notes = out_dir / "RELEASE_NOTES.md"
     notes.write_text(
-        "# ARJO Music 1.0.0 for Android\n\n"
+        "# ARJO Music 1.0.1 for Android\n\n"
         "A polished offline music player by A.R.J for your own audio files. "
         "No account, no streaming, no tracking, no internet permission.\n\n"
         "- Import many audio files at once; title/artist/album read from ID3 tags "
@@ -148,6 +148,8 @@ def main():
         "download blob URLs), modal focus trap and back-history discipline, "
         "hostile backup/playlist/ID3 handling, EQ Custom persistence, and "
         "storage-failure reporting instead of silent data loss.\n"
+        "- Back law: Back on the main screen asks Stay/Exit; unsaved edits ask "
+        "Discard/Keep editing instead of being lost silently.\n"
         "- Signed with the A.R.J Android release key. Android only.\n")
     sums = out_dir / "SHA256SUMS"
     sums.write_text("".join(

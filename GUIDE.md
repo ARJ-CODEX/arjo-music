@@ -1,5 +1,7 @@
 # ARJO Music — User Guide
 
+**Current version:** 1.0.1 (2026-12-17) · **Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/arjo-music/releases) (tag `v1.0.1`)
+
 ARJO Music for Android by A.R.J. This guide is also available inside the app (menu → User guide).
 
 ## Start in one minute
@@ -109,3 +111,7 @@ There is no fake checkout in the app: nothing can be bought until an official pa
 ---
 
 ARJO Music 1.0.0 · Android · by A.R.J · https://github.com/ARJ-CODEX · Proprietary A.R.J license.
+
+## Back button
+
+Pressing Android Back on the main screen asks **Stay** or **Exit** before ARJO Music closes. Inside the app, Back closes the open panel or returns to the previous screen immediately. Edit-track and edit-playlist dialogs ask before discarding unsaved edits, and the exit prompt warns while music is playing.

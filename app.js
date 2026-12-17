@@ -544,7 +544,7 @@
   function aboutModal(replaceHistory) {
     openModal("About & Pro",
       '<div class="about-hero"><img src="icon-192.png" alt="" width="92" height="92">' +
-      "<h3>ARJO Music 1.0.0</h3>" +
+      "<h3>ARJO Music 1.0.1</h3>" +
       '<p class="panel-note">A polished offline player for your own audio files.<br>ARJO brand · by A.R.J · Android</p></div>' +
       '<div class="guide-sec"><h4>Free, complete core</h4><p>Library, playlists, queue, shuffle and repeat, ' +
       "5-band equalizer with presets, real-time visualizer, waveform seeking, lyrics, sleep timer, stats and backup — all free, all offline.</p></div>" +
@@ -1449,4 +1449,143 @@
     loadWasm(); /* warm the Rust core; JS fallback covers any failure */
   });
   renderAll();
+
+  /* ---- Back law (2026-12-17) ----
+     Root Back asks Stay/Exit; internal Back is immediate unless a form
+     has unsaved edits or an operation is running, then it asks
+     Discard/Keep editing. The Android shell calls window.__arjBack()
+     before any WebView history step and only falls back to history when
+     this returns "back". Exit goes through the native bridge so the
+     activity finishes cleanly (no orphaned workers). */
+  (function () {
+    var CFG = { app: "ARJO Music",
+      layerSel: "#modal",
+      layerOpen: function () { return modalOpen || drawerOpen; },
+      closeLayer: function () { if (modalOpen) closeModal(); else setDrawer(false); },
+      nonRoot: function () { return state.view !== "library"; },
+      nonRootViaHistory: true,
+      rootWarn: function () {
+        return (typeof audio !== "undefined" && audio && !audio.paused)
+          ? "Music is playing. Exit ARJO Music and stop playback, or stay?" : null;
+      } };
+    var initial = new WeakMap(), dirty = new Set(), dialog = null;
+    function excluded(el) {
+      if (!el || !el.matches || !el.matches("input,textarea,select")) return true;
+      var t = (el.type || "").toLowerCase();
+      if (["search","file","hidden","range","color","button","submit","reset"].indexOf(t) >= 0) return true;
+      if (/search/i.test(el.id || "") || /search/i.test(el.className || "")) return true;
+      if (CFG.exclude && el.closest(CFG.exclude)) return true;
+      return false;
+    }
+    function val(el) {
+      return (el.type === "checkbox" || el.type === "radio") ? String(el.checked) : String(el.value);
+    }
+    document.addEventListener("focusin", function (e) {
+      if (!excluded(e.target) && !initial.has(e.target)) initial.set(e.target, val(e.target));
+    }, true);
+    function track(e) {
+      var el = e.target;
+      if (excluded(el)) return;
+      if (!initial.has(el)) initial.set(el, el.defaultValue !== undefined && el.type !== "checkbox" && el.type !== "radio" && el.tagName !== "SELECT" ? String(el.defaultValue) : val(el));
+      if (val(el) !== initial.get(el)) dirty.add(el); else dirty.delete(el);
+    }
+    document.addEventListener("input", track, true);
+    document.addEventListener("change", track, true);
+    function dirtyEls() {
+      var out = [];
+      dirty.forEach(function (el) {
+        if (el.isConnected && val(el) !== initial.get(el) && el.getClientRects().length) out.push(el);
+      });
+      return out;
+    }
+    function inLayer(el) { return !!(CFG.layerSel && el.closest(CFG.layerSel)); }
+    function closeDialog() { if (dialog) { dialog.remove(); dialog = null; } }
+    function showDialog(title, message, stayLabel, actLabel, onAct) {
+      closeDialog();
+      var wrap = document.createElement("div");
+      wrap.className = "arj-back-dialog";
+      wrap.setAttribute("role", "alertdialog");
+      wrap.setAttribute("aria-modal", "true");
+      wrap.setAttribute("aria-label", title);
+      wrap.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,5,8,.72);box-sizing:border-box";
+      var card = document.createElement("div");
+      card.style.cssText = "max-width:420px;width:100%;box-sizing:border-box;background:linear-gradient(160deg,#17171d,#0b0b0f);border:1px solid rgba(212,175,55,.55);border-radius:18px;padding:22px;color:#f5f0e6;box-shadow:0 24px 60px rgba(0,0,0,.6);font:inherit";
+      var h = document.createElement("h2");
+      h.textContent = title;
+      h.style.cssText = "margin:0 0 10px;font-size:1.25rem;color:#e8c766";
+      var p = document.createElement("p");
+      p.textContent = message;
+      p.style.cssText = "margin:0 0 20px;line-height:1.5;color:#e9e4d8";
+      var row = document.createElement("div");
+      row.style.cssText = "display:flex;gap:12px;flex-wrap:wrap";
+      var stay = document.createElement("button");
+      stay.type = "button"; stay.textContent = stayLabel;
+      stay.style.cssText = "flex:1;min-height:48px;border-radius:12px;border:1px solid rgba(212,175,55,.7);background:#101014;color:#e8c766;font:inherit;font-weight:700;cursor:pointer;padding:10px 14px";
+      var act = document.createElement("button");
+      act.type = "button"; act.textContent = actLabel;
+      act.style.cssText = "flex:1;min-height:48px;border-radius:12px;border:0;background:linear-gradient(145deg,#e0202e,#8f0f1a);color:#fff;font:inherit;font-weight:700;cursor:pointer;padding:10px 14px";
+      stay.addEventListener("click", closeDialog);
+      act.addEventListener("click", function () { closeDialog(); onAct(); });
+      wrap.addEventListener("click", function (e) { if (e.target === wrap) closeDialog(); });
+      row.append(stay, act); card.append(h, p, row); wrap.append(card);
+      document.body.append(wrap); dialog = wrap;
+      stay.focus();
+    }
+    function exitApp() {
+      var names = ["ChatForgeNative","NoteForgeNative","TaskForgeNative","HealthForgeNative","ArjoNativeSave","ArjNative"];
+      for (var i = 0; i < names.length; i++) {
+        var b = window[names[i]];
+        if (b && typeof b.exitApp === "function") { b.exitApp(); return; }
+      }
+    }
+    function rootExit() {
+      var warn = CFG.rootWarn ? CFG.rootWarn() : null;
+      var outside = dirtyEls().filter(function (el) { return !inLayer(el); });
+      var msg = warn || (outside.length
+        ? "You have unsaved text on this screen. Exit " + CFG.app + " and lose it, or stay?"
+        : "Exit " + CFG.app + "?");
+      showDialog("Exit " + CFG.app + "?", msg, "Stay", "Exit", exitApp);
+      return "handled";
+    }
+    function discardPrompt() {
+      showDialog("Discard unsaved changes?",
+        "This form has unsaved changes. Discard them and go back, or keep editing?",
+        "Keep editing", "Discard", function () {
+          dirtyEls().forEach(function (el) { dirty.delete(el); });
+          CFG.closeLayer();
+        });
+      return "handled";
+    }
+    window.__arjRootExit = rootExit;
+    window.__arjBack = function () {
+      if (dialog) { closeDialog(); return "handled"; }
+      var layerDirty = dirtyEls().filter(inLayer);
+      if (CFG.layerOpen() && layerDirty.length) return discardPrompt();
+      if (CFG.layerOpen()) {
+        if (CFG.viaHistory && CFG.viaHistory()) return "back";
+        CFG.closeLayer(); return "handled";
+      }
+      if (CFG.nonRoot && CFG.nonRoot()) {
+        if (CFG.nonRootViaHistory) return "back";
+        CFG.goRoot(); return "handled";
+      }
+      return rootExit();
+    };
+    /* Same guard for the sheet/modal close controls and Escape: closing
+       a dirty form must not silently discard it either. */
+    document.addEventListener("click", function (e) {
+      if (dialog || !CFG.layerOpen()) return;
+      var t = e.target.closest("[data-close],[data-close-sheet],#sheetClose,#modalClose,.sheet-scrim,#modalScrim,#sheetScrim,[aria-label='Close'],[aria-label='Close dialog']");
+      if (t && dirtyEls().filter(inLayer).length) {
+        e.preventDefault(); e.stopPropagation(); discardPrompt();
+      }
+    }, true);
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      if (dialog) { e.preventDefault(); e.stopPropagation(); closeDialog(); return; }
+      if (CFG.layerOpen() && dirtyEls().filter(inLayer).length) {
+        e.preventDefault(); e.stopPropagation(); discardPrompt();
+      }
+    }, true);
+  })();
 })();

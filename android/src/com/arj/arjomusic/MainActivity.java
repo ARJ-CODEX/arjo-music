@@ -1,6 +1,8 @@
 package com.arj.arjomusic;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
@@ -56,6 +58,12 @@ public class MainActivity extends Activity {
      */
     public class SaveBridge {
         @JavascriptInterface
+        public void exitApp() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { finish(); }
+            });
+        }
+        @JavascriptInterface
         public void saveText(final String name, final String mime, final String text) {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
@@ -97,9 +105,43 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean backPending;
+
+    /* Back law (2026-12-17): ask the page first. It shows Stay/Exit at
+       the root and Discard/Keep editing for a dirty form, and only
+       returns "back" for an ordinary internal history step. If the page
+       cannot answer, never exit silently: confirm natively. */
     private void handleBack() {
-        if (web != null && web.canGoBack()) web.goBack();
-        else finish();
+        if (web == null) { finish(); return; }
+        if (backPending) return;
+        backPending = true;
+        web.evaluateJavascript(
+            "window.__arjBack ? window.__arjBack() : null",
+            new ValueCallback<String>() {
+                @Override public void onReceiveValue(String value) {
+                    backPending = false;
+                    if (web == null) return;
+                    if ("\"handled\"".equals(value)) return;
+                    if (web.canGoBack()) { web.goBack(); return; }
+                    if ("\"back\"".equals(value)) {
+                        web.evaluateJavascript(
+                            "window.__arjRootExit && window.__arjRootExit()", null);
+                    } else {
+                        showExitDialog();
+                    }
+                }
+            });
+    }
+
+    private void showExitDialog() {
+        new AlertDialog.Builder(this)
+            .setTitle("Exit ARJO Music?")
+            .setMessage("Exit ARJO Music?")
+            .setNegativeButton("Stay", null)
+            .setPositiveButton("Exit", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) { finish(); }
+            })
+            .show();
     }
 
     @Override protected void onCreate(Bundle b) {

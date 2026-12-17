@@ -10,8 +10,8 @@
     "url": "https://github.com/ARJ-CODEX/arjo-music.git"
   },
   "scripts": {
-    "test": "node --test tests/arjo-music.test.mjs",
+    "test": "node --test tests/arjo-music.test.mjs tests/back-law.test.mjs tests/permanent-tests.test.mjs",
     "smoke": "node tests/browser-check.mjs"
   },
-  "version": "1.0.0"
+  "version": "1.0.1"
 }
