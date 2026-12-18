@@ -29,7 +29,14 @@
 
   /* ---------- persistence ---------- */
   var LS_KEY = "arjo-music.v1", kvWarned = false;
+  var saveKvTimer = 0;
+  function saveKvSoon() { /* B8: sliders fire per tick; stringifying all
+       playlists/settings on every tick janks. Debounce, flush on change. */
+    clearTimeout(saveKvTimer);
+    saveKvTimer = setTimeout(function () { saveKvTimer = 0; saveKv(); }, 300);
+  }
   function saveKv() {
+    clearTimeout(saveKvTimer); saveKvTimer = 0;
     try {
       localStorage.setItem(LS_KEY, JSON.stringify({
         playlists: state.playlists, settings: state.settings, stats: state.stats,
@@ -82,13 +89,18 @@
       });
     });
   }
-  function persistTrack(rec) {
+  function persistTrack(rec, quiet) {
     /* Guard: a track removed/cleared while analysis was running must not
        be written back into IndexedDB and resurrect on the next launch. */
     if (!rec || state.tracks.get(rec.meta.id) !== rec) return Promise.resolve(false);
     var meta = Object.assign({}, rec.meta);
     return idb("put", Object.assign(meta, { blob: rec.blob, peaks: rec.peaks || null }))
-      .then(function (r) { return r !== null; });
+      .then(function (r) {
+        var ok = r !== null;
+        /* B2: never report success silently when storage failed. */
+        if (!ok && !quiet) toast("Could not save to device storage (full?) — changes may not survive a restart");
+        return ok;
+      });
   }
 
   /* ---------- toast / modal / drawer ---------- */
@@ -259,7 +271,10 @@
   $("trackList").addEventListener("click", function (e) {
     var btn = e.target.closest("[data-act]"); if (!btn) return;
     var id = e.target.closest(".track").dataset.id;
-    if (btn.dataset.act === "play") playFromList(visibleMetas().map(function (t) { return t.id; }), id);
+    if (btn.dataset.act === "play") {
+      if (id === state.currentId) { togglePlay(); showView("now"); }
+      else playFromList(visibleMetas().map(function (t) { return t.id; }), id);
+    }
     else if (btn.dataset.act === "fav") toggleFav(id);
     else if (btn.dataset.act === "menu") trackMenu(id);
   });
@@ -336,7 +351,8 @@
           r.meta.artist = Core.str($("edArtist").value) || "Unknown artist";
           r.meta.album = Core.str($("edAlbum").value);
           r.meta.lyrics = $("edLyrics").value.slice(0, 20000);
-          persistTrack(r); closeModal(); renderAll(); toast("Saved");
+          closeModal(); renderAll();
+          persistTrack(r).then(function (ok) { if (ok) toast("Saved"); });
         });
       });
   }
@@ -404,10 +420,10 @@
         });
     });
     $("plExportJson").addEventListener("click", function () {
-      download(p.name + ".arjo-playlist.json", JSON.stringify(Core.playlistJson(p, byId()), null, 2), "application/json");
+      download(p.name + ".arjo-playlist.json", function () { return JSON.stringify(Core.playlistJson(p, byId()), null, 2); }, "application/json");
     });
     $("plExportM3u").addEventListener("click", function () {
-      download(p.name + ".m3u", Core.toM3u(p, byId()), "audio/x-mpegurl");
+      download(p.name + ".m3u", function () { return Core.toM3u(p, byId()); }, "audio/x-mpegurl");
     });
     box.querySelectorAll(".track").forEach(function (row) {
       row.addEventListener("click", function (e) {
@@ -523,17 +539,63 @@
       });
     });
   }
-  function download(name, text, type) {
+  function download(name, text, type, successMsg) {
+    var done = successMsg || ("Saved: " + name);
+    /* B6: heavy serialization (large backup/playlist) runs after the
+       tap paints, not synchronously on the UI thread in the handler. */
+    if (typeof text === "function") {
+      toast("Preparing export…");
+      setTimeout(function () {
+        try { download(name, text(), type, successMsg); }
+        catch (e) { toast("Export failed. Please try again."); }
+      }, 30);
+      return;
+    }
+    /* Linux desktop shell: real native save dialog (ArjNative.saveFile);
+       success is reported only after the file is written. */
+    if (window.ArjNative && typeof window.ArjNative.saveFile === "function") {
+      window.ArjNative.saveFile(name, new TextEncoder().encode(text)).then(function (r) {
+        if (r && r.ok) toast(done);
+        else if (r && r.canceled) toast("Save canceled. Nothing was written.");
+        else toast("Save failed. Please try again.");
+      }).catch(function () { toast("Save failed. Please try again."); });
+      return;
+    }
     /* Android WebView has no blob-download handling: the native shell
        exposes a save bridge (system save dialog). Browsers use a blob. */
     if (window.ArjoNativeSave && window.ArjoNativeSave.saveText) {
-      try { window.ArjoNativeSave.saveText(name, type, text); return; }
+      try { window.ArjoNativeSave.saveText(name, type, text); toast(done); return; }
       catch (e) { /* fall through to blob */ }
     }
     var url = URL.createObjectURL(new Blob([text], { type: type }));
     var a = document.createElement("a"); a.href = url; a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    toast(done);
+  }
+  /* Linux native open dialog -> File objects for the existing importers.
+     Returns null when no native bridge exists (Android/browser). */
+  var MIME_BY_EXT = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac",
+    ogg: "audio/ogg", opus: "audio/opus", wav: "audio/wav", flac: "audio/flac",
+    webm: "audio/webm", json: "application/json", m3u: "audio/x-mpegurl",
+    m3u8: "audio/x-mpegurl" };
+  function nativeOpen(kind) {
+    if (!window.ArjNative || typeof window.ArjNative.openFiles !== "function") return null;
+    return window.ArjNative.openFiles(kind).then(function (r) {
+      if (!r || !r.ok) {
+        if (r && r.canceled) return [];
+        toast("Could not open the file dialog. Please try again.");
+        return [];
+      }
+      var files = [], skipped = [];
+      (r.files || []).forEach(function (f) {
+        if (!f || f.error || !f.data) { skipped.push((f && f.name) || "file"); return; }
+        var ext = String(f.name).split(".").pop().toLowerCase();
+        files.push(new File([f.data], f.name, { type: MIME_BY_EXT[ext] || "" }));
+      });
+      if (skipped.length) toast("Could not read: " + skipped.slice(0, 3).join(", "));
+      return files;
+    }).catch(function () { toast("Could not open files. Please try again."); return []; });
   }
   function guideModal(replaceHistory) {
     openModal("User guide", (window.ArjoMusicGuide || []).map(function (s) {
@@ -544,8 +606,8 @@
   function aboutModal(replaceHistory) {
     openModal("About & Pro",
       '<div class="about-hero"><img src="icon-192.png" alt="" width="92" height="92">' +
-      "<h3>ARJO Music 1.0.1</h3>" +
-      '<p class="panel-note">A polished offline player for your own audio files.<br>ARJO brand · by A.R.J · Android</p></div>' +
+      "<h3>ARJO Music 1.0.2</h3>" +
+      '<p class="panel-note">A polished offline player for your own audio files.<br>ARJO brand · by A.R.J · Android & Linux</p></div>' +
       '<div class="guide-sec"><h4>Free, complete core</h4><p>Library, playlists, queue, shuffle and repeat, ' +
       "5-band equalizer with presets, real-time visualizer, waveform seeking, lyrics, sleep timer, stats and backup — all free, all offline.</p></div>" +
       '<div class="guide-sec"><h4>Pro — in preparation</h4><p>Planned Pro: native background playback with ' +
@@ -559,15 +621,26 @@
   $("guideBtn").addEventListener("click", function () { guideModal(false); });
   $("aboutBtn").addEventListener("click", function () { aboutModal(false); });
   $("backupExportBtn").addEventListener("click", function () {
-    download("arjo-music-backup.json", JSON.stringify(Core.makeBackup({
-      tracks: allMetas(), playlists: state.playlists, settings: state.settings, stats: state.stats
-    }), null, 2), "application/json");
-    toast("Backup exported (metadata only, no audio)");
+    download("arjo-music-backup.json", function () {
+      return JSON.stringify(Core.makeBackup({
+        tracks: allMetas(), playlists: state.playlists, settings: state.settings, stats: state.stats
+      }), null, 2);
+    }, "application/json", "Backup exported (metadata only, no audio)");
   });
-  $("backupImportBtn").addEventListener("click", function () { $("backupInput").click(); });
-  $("playlistImportBtn").addEventListener("click", function () { $("playlistInput").click(); });
+  $("backupImportBtn").addEventListener("click", function () {
+    var p = nativeOpen("backup");
+    if (p) { p.then(function (files) { if (files[0]) handleBackupFile(files[0]); }); return; }
+    $("backupInput").click();
+  });
+  $("playlistImportBtn").addEventListener("click", function () {
+    var p = nativeOpen("playlist");
+    if (p) { p.then(function (files) { if (files[0]) handlePlaylistFile(files[0]); }); return; }
+    $("playlistInput").click();
+  });
   $("backupInput").addEventListener("change", function () {
-    var f = this.files[0]; this.value = ""; if (!f) return;
+    var f = this.files[0]; this.value = ""; if (f) handleBackupFile(f);
+  });
+  function handleBackupFile(f) {
     if (f.size > 32 * 1024 * 1024) { toast("Backup file is too large (32 MB limit)"); return; }
     f.text().then(function (text) {
       var backup = Core.sanitizeBackup(JSON.parse(text));
@@ -599,9 +672,11 @@
       toast("Backup restored: " + matched + " tracks matched, " + addedPl + " playlists added" +
         (matched < backup.tracks.length ? " (" + (backup.tracks.length - matched) + " tracks not in library yet)" : ""));
     }).catch(function (e) { toast("Import failed: " + e.message); });
-  });
+  }
   $("playlistInput").addEventListener("change", function () {
-    var f = this.files[0]; this.value = ""; if (!f) return;
+    var f = this.files[0]; this.value = ""; if (f) handlePlaylistFile(f);
+  });
+  function handlePlaylistFile(f) {
     if (f.size > 5 * 1024 * 1024) { toast("Playlist file is too large (5 MB limit)"); return; }
     f.text().then(function (text) {
       var name, entries;
@@ -620,7 +695,7 @@
       toast("Playlist imported: " + m.ids.length + " tracks matched" +
         (m.missing ? ", " + m.missing + " missing from library" : ""));
     }).catch(function (e) { toast("Playlist import failed: " + e.message); });
-  });
+  }
   $("clearLibraryBtn").addEventListener("click", function () {
     openModal("Clear library?", "<p>Remove <strong>all</strong> imported tracks, playlists and stats from ARJO Music on this phone? " +
       "Original files outside the app are not touched. This cannot be undone.</p>" +
@@ -705,7 +780,7 @@
       input.addEventListener("input", function () {
         state.settings.eq[i] = Number(input.value);
         state.settings.eqPreset = "Custom";
-        if (graphReady) ensureGraph(); applyEq(); saveKv();
+        if (graphReady) ensureGraph(); applyEq(); saveKvSoon();
       });
     });
   }
@@ -748,9 +823,10 @@
     }
     renderQueue();
   }
-  var pendingCountId = null, errorStreak = 0;
+  var pendingCountId = null, errorStreak = 0, skipTimer = 0;
   function loadAndPlay(id, countPlay) {
     var rec = state.tracks.get(id); if (!rec) return;
+    clearTimeout(skipTimer); skipTimer = 0; /* B4: stale skip must not fire */
     state.currentId = id;
     ensureGraph();
     audio.src = trackUrl(rec);
@@ -777,6 +853,12 @@
   }
   function step(dir, manual) {
     if (!state.queue.length) return;
+    /* B12: pos may be stale after queue edits; re-anchor to current. */
+    if (state.pos < 0 || state.pos >= state.queue.length ||
+        state.queue[state.pos] !== state.currentId) {
+      var anchored = state.queue.indexOf(state.currentId);
+      if (anchored >= 0) state.pos = anchored;
+    }
     var n = Core.nextPosition(state.pos, state.queue.length, state.settings.repeat, dir, manual);
     if (n < 0) { stopPlayback(); toast("End of queue"); return; }
     state.pos = n;
@@ -834,7 +916,15 @@
     /* Skip a broken track instead of stalling the queue, but never loop
        forever through a queue where every file is broken. */
     if (state.queue.length > 1 && errorStreak < state.queue.length) {
-      setTimeout(function () { step(1, true); }, 350);
+      var failedId = state.currentId;
+      clearTimeout(skipTimer);
+      skipTimer = setTimeout(function () {
+        skipTimer = 0;
+        /* B4: only skip if the broken track is still current and the
+           user has not paused or moved on in the meantime. */
+        if (state.currentId === failedId && !audio.paused) step(1, true);
+        else if (state.currentId === failedId && audio.error) step(1, true);
+      }, 350);
     }
     syncPlayUI();
   });
@@ -863,7 +953,9 @@
     $("miniPlay").textContent = playing ? "⏸" : "▶";
     $("miniPlayer").classList.toggle("playing", playing);
     var vinyl = $("vinyl");
-    vinyl.classList.toggle("spinning", playing);
+    /* B9: one continuous spin animation; pause only freezes play-state,
+       so the disc never snaps back to 0deg on pause/track change. */
+    vinyl.classList.toggle("spinning", !!state.currentId);
     vinyl.classList.toggle("paused-spin", !playing && !!state.currentId);
     document.querySelector(".stage").classList.toggle("playing", playing);
     renderLibraryPlaying();
@@ -889,6 +981,13 @@
     $("favNowBtn").classList.toggle("on", !!(t && t.favorite));
     var lyricsEl = $("lyricsText");
     if (lyricsEl.dataset.trackId !== (t ? t.id : "")) {
+      /* B5: unsaved lyrics for the previous track are saved, not lost,
+         when playback moves to another track. */
+      var prev = state.tracks.get(lyricsEl.dataset.trackId);
+      if (prev && lyricsEl.value !== prev.meta.lyrics) {
+        prev.meta.lyrics = lyricsEl.value.slice(0, 20000);
+        persistTrack(prev);
+      }
       lyricsEl.value = t ? t.lyrics : "";
       lyricsEl.dataset.trackId = t ? t.id : "";
     }
@@ -911,12 +1010,21 @@
   }
   $("queueList").addEventListener("click", function (e) {
     var jump = e.target.closest("[data-jump]"), rem = e.target.closest("[data-remove]");
-    if (jump) { state.pos = Number(jump.dataset.jump); loadAndPlay(state.queue[state.pos], true); }
+    if (jump) {
+      var ji = Number(jump.dataset.jump);
+      if (!isFinite(ji) || ji < 0 || ji >= state.queue.length) return;
+      state.pos = ji; loadAndPlay(state.queue[state.pos], true);
+    }
     else if (rem) {
       var i = Number(rem.dataset.remove);
+      if (!isFinite(i) || i < 0 || i >= state.queue.length) return;
       if (i === state.pos) { toast("That track is playing now"); return; }
+      var removedId = state.queue[i];
       state.queue.splice(i, 1);
-      if (i < state.pos) state.pos--;
+      /* B1/B12: keep baseQueue and pos in sync with the visible queue. */
+      var bi = state.baseQueue.indexOf(removedId);
+      if (bi >= 0) state.baseQueue.splice(bi, 1);
+      state.pos = state.currentId ? state.queue.indexOf(state.currentId) : -1;
       renderQueue();
     }
   });
@@ -965,6 +1073,9 @@
     state.settings.shuffle = !state.settings.shuffle;
     if (state.queue.length > 1 && state.pos >= 0) {
       if (state.settings.shuffle) {
+        /* B1: snapshot the current (unshuffled) order as the base first,
+           so queue edits made while shuffle was off survive unshuffling. */
+        state.baseQueue = state.queue.slice();
         var order = Core.shuffledOrder(state.queue.length, (Date.now() % 2147483647) || 7, state.pos);
         state.queue = order.map(function (i) { return state.queue[i]; });
         state.pos = 0;
@@ -1003,7 +1114,7 @@
     var r = state.tracks.get(state.currentId);
     if (!r) { toast("Play a track first"); return; }
     r.meta.lyrics = $("lyricsText").value.slice(0, 20000);
-    persistTrack(r); toast("Lyrics saved for " + r.meta.title);
+    persistTrack(r).then(function (ok) { if (ok) toast("Lyrics saved for " + r.meta.title); });
   });
   var seek = $("seekSlider");
   seek.addEventListener("input", function () {
@@ -1022,8 +1133,9 @@
     setRangeFill(this);
     if (gainNode && actx) { audio.volume = 1; gainNode.gain.setTargetAtTime(state.settings.volume, actx.currentTime, 0.02); }
     else audio.volume = state.settings.volume;
-    saveKv();
+    saveKvSoon();
   });
+  $("volumeSlider").addEventListener("change", saveKv);
 
   /* sleep timer */
   function sleepModal(replaceHistory) {
@@ -1141,9 +1253,15 @@
     var up = function () {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      window.removeEventListener("blur", up);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    /* B13: a cancelled pointer (scroll takeover, call, gesture) must
+       not leave move listeners attached forever. */
+    window.addEventListener("pointercancel", up);
+    window.addEventListener("blur", up);
   });
   $("waveCanvas").addEventListener("keydown", function (e) {
     var dur = isFinite(audio.duration) ? audio.duration : 0;
@@ -1176,16 +1294,18 @@
       }
       var cap = ex.input_cap(), peaks = new Float32Array(buckets * 2);
       var sumSq = 0, total = 0, peak = 0, doneBuckets = 0, offset = 0;
-      while (offset < samples.length && doneBuckets < buckets) {
+      /* B14: allocate buckets by cumulative proportion so rounding can
+         never exhaust buckets before the tail chunk is analyzed. */
+      while (offset < samples.length) {
         var chunkLen = Math.min(cap, samples.length - offset);
-        var chunkBuckets = Math.max(1, Math.round(buckets * chunkLen / samples.length));
-        if (offset + chunkLen >= samples.length) chunkBuckets = buckets - doneBuckets;
-        chunkBuckets = Math.min(chunkBuckets, buckets - doneBuckets);
+        var endBucket = Math.round(buckets * (offset + chunkLen) / samples.length);
+        var chunkBuckets = Math.max(0, Math.min(buckets - doneBuckets, endBucket - doneBuckets));
+        var analyzeBuckets = Math.max(1, chunkBuckets);
         var mem = new Float32Array(ex.memory.buffer);
         mem.set(samples.subarray(offset, offset + chunkLen), ex.input_ptr() / 4);
-        if (ex.analyze(chunkLen, chunkBuckets) !== 0) throw new Error("wasm analyze failed");
+        if (ex.analyze(chunkLen, analyzeBuckets) !== 0) throw new Error("wasm analyze failed");
         var out = new Float32Array(ex.memory.buffer, ex.output_ptr(), 8196);
-        peaks.set(out.subarray(0, chunkBuckets * 2), doneBuckets * 2);
+        if (chunkBuckets > 0) peaks.set(out.subarray(0, chunkBuckets * 2), doneBuckets * 2);
         sumSq += Math.pow(out[8192], 2) * chunkLen;
         peak = Math.max(peak, out[8193]);
         total += chunkLen; doneBuckets += chunkBuckets; offset += chunkLen;
@@ -1231,7 +1351,11 @@
   }
 
   /* ---------- import ---------- */
-  function pickAudio() { $("audioInput").click(); }
+  function pickAudio() {
+    var p = nativeOpen("audio");
+    if (p) { p.then(function (files) { if (files.length) importFiles(files); }); return; }
+    $("audioInput").click();
+  }
   $("importBtn").addEventListener("click", pickAudio);
   $("heroImportBtn").addEventListener("click", pickAudio);
   $("drawerImport").addEventListener("click", function () { setDrawer(false); pickAudio(); });
@@ -1297,7 +1421,7 @@
             state.tracks.set(metaObj.id, rec);
             added++;
             /* Do not block probing on IndexedDB; collect and await at end. */
-            pendingPersists.push(persistTrack(rec).then(function (ok) { if (!ok) unsaved++; }));
+            pendingPersists.push(persistTrack(rec, true).then(function (ok) { if (!ok) unsaved++; }));
           });
         }).catch(function () { failed.push(file.name); });
       }
@@ -1402,6 +1526,7 @@
   /* ---------- cleanup: no zombie timers / RAF / audio nodes ---------- */
   function cleanup() {
     stopViz();
+    clearTimeout(skipTimer); skipTimer = 0;
     clearTimeout(sleepTimer); sleepTimer = 0;
     clearTimeout(toastTimer); clearTimeout(searchTimer);
     saveKv();
@@ -1474,6 +1599,8 @@
       var t = (el.type || "").toLowerCase();
       if (["search","file","hidden","range","color","button","submit","reset"].indexOf(t) >= 0) return true;
       if (/search/i.test(el.id || "") || /search/i.test(el.className || "")) return true;
+      /* B3: settings controls save immediately; they are never unsaved. */
+      if (["sortSelect", "vizToggle", "motionToggle", "volumeSlider", "seekSlider"].indexOf(el.id) >= 0) return true;
       if (CFG.exclude && el.closest(CFG.exclude)) return true;
       return false;
     }
@@ -1500,7 +1627,7 @@
     }
     function inLayer(el) { return !!(CFG.layerSel && el.closest(CFG.layerSel)); }
     function closeDialog() { if (dialog) { dialog.remove(); dialog = null; } }
-    function showDialog(title, message, stayLabel, actLabel, onAct) {
+    function showDialog(title, message, stayLabel, actLabel, onAct, onStay) {
       closeDialog();
       var wrap = document.createElement("div");
       wrap.className = "arj-back-dialog";
@@ -1524,9 +1651,9 @@
       var act = document.createElement("button");
       act.type = "button"; act.textContent = actLabel;
       act.style.cssText = "flex:1;min-height:48px;border-radius:12px;border:0;background:linear-gradient(145deg,#e0202e,#8f0f1a);color:#fff;font:inherit;font-weight:700;cursor:pointer;padding:10px 14px";
-      stay.addEventListener("click", closeDialog);
+      stay.addEventListener("click", function () { closeDialog(); if (onStay) onStay(); });
       act.addEventListener("click", function () { closeDialog(); onAct(); });
-      wrap.addEventListener("click", function (e) { if (e.target === wrap) closeDialog(); });
+      wrap.addEventListener("click", function (e) { if (e.target === wrap) { closeDialog(); if (onStay) onStay(); } });
       row.append(stay, act); card.append(h, p, row); wrap.append(card);
       document.body.append(wrap); dialog = wrap;
       stay.focus();
@@ -1557,6 +1684,25 @@
       return "handled";
     }
     window.__arjRootExit = rootExit;
+    /* Linux desktop shell: closing the window asks Stay/Exit here.
+       Exit goes through ArjNative.exitApp, Stay notifies the shell via
+       ArjNative.stayApp so the next close asks again. */
+    window.__arjRequestExit = function () {
+      return new Promise(function (resolve) {
+        if (dialog) { resolve(false); return; }
+        var warn = CFG.rootWarn ? CFG.rootWarn() : null;
+        var outside = dirtyEls().filter(function (el) { return !inLayer(el); });
+        var msg = warn || (outside.length
+          ? "You have unsaved text on this screen. Exit " + CFG.app + " and lose it, or stay?"
+          : "Exit " + CFG.app + ", or stay?");
+        showDialog("Exit " + CFG.app + "?", msg, "Stay", "Exit",
+          function () { resolve(true); exitApp(); },
+          function () {
+            if (window.ArjNative && window.ArjNative.stayApp) window.ArjNative.stayApp();
+            resolve(false);
+          });
+      });
+    };
     window.__arjBack = function () {
       if (dialog) { closeDialog(); return "handled"; }
       var layerDirty = dirtyEls().filter(inLayer);
@@ -1576,6 +1722,10 @@
     document.addEventListener("click", function (e) {
       if (dialog || !CFG.layerOpen()) return;
       var t = e.target.closest("[data-close],[data-close-sheet],#sheetClose,#modalClose,.sheet-scrim,#modalScrim,#sheetScrim,[aria-label='Close'],[aria-label='Close dialog']");
+      /* The scrim is an ancestor of every modal control; only a click on
+         the scrim itself is a close action, not clicks inside the modal. */
+      if (t && (t.id === "modalScrim" || t.id === "sheetScrim" ||
+                t.classList.contains("sheet-scrim")) && e.target !== t) return;
       if (t && dirtyEls().filter(inLayer).length) {
         e.preventDefault(); e.stopPropagation(); discardPrompt();
       }

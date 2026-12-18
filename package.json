@@ -1,8 +1,87 @@
 {
   "author": "A.R.J",
-  "description": "ARJO Music for Android: a polished offline player for your own audio files, by A.R.J.",
+  "build": {
+    "appId": "com.arj.arjomusic",
+    "asar": true,
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libdrm2",
+        "libgbm1",
+        "libasound2"
+      ]
+    },
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "style.css",
+      "app.js",
+      "core.js",
+      "peaks-wasm.js",
+      "guide.js",
+      "locale-en.js",
+      "icon.svg",
+      "icon-192.png",
+      "icon-512.png",
+      "icon-maskable-512.png",
+      "apple-touch-icon.png",
+      "favicon.ico",
+      "manifest.webmanifest",
+      "LICENSE",
+      "GUIDE.md"
+    ],
+    "linux": {
+      "artifactName": "ARJO-Music-${version}-linux-${arch}.${ext}",
+      "category": "AudioVideo",
+      "description": "ARJO Music by A.R.J: polished offline player for your own audio files. https://github.com/ARJ-CODEX/arjo-music",
+      "desktop": {
+        "entry": {
+          "Categories": "AudioVideo;Audio;Player;",
+          "Comment": "Polished offline music player by A.R.J",
+          "Keywords": "music;audio;player;playlist;equalizer;",
+          "Name": "ARJO Music",
+          "StartupWMClass": "ARJO Music"
+        }
+      },
+      "icon": "icon-512.png",
+      "maintainer": "A.R.J <ARJ-CODEX@users.noreply.github.com>",
+      "synopsis": "Polished offline music player by A.R.J.",
+      "target": [
+        {
+          "arch": [
+            "x64"
+          ],
+          "target": "AppImage"
+        },
+        {
+          "arch": [
+            "x64"
+          ],
+          "target": "deb"
+        }
+      ]
+    },
+    "productName": "ARJO Music"
+  },
+  "description": "ARJO Music for Android and Linux: a polished offline player for your own audio files, by A.R.J.",
+  "desktopName": "ARJO Music",
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0"
+  },
   "homepage": "https://github.com/ARJ-CODEX",
   "license": "SEE LICENSE IN LICENSE",
+  "main": "main.js",
   "name": "arjo-music",
   "private": true,
   "repository": {
@@ -10,8 +89,10 @@
     "url": "https://github.com/ARJ-CODEX/arjo-music.git"
   },
   "scripts": {
-    "test": "node --test tests/arjo-music.test.mjs tests/back-law.test.mjs tests/permanent-tests.test.mjs",
-    "smoke": "node tests/browser-check.mjs"
+    "dist:linux": "electron-builder --linux AppImage deb --x64",
+    "smoke": "node tests/browser-check.mjs",
+    "start": "electron .",
+    "test": "node --test tests/arjo-music.test.mjs tests/back-law.test.mjs tests/permanent-tests.test.mjs tests/linux.test.mjs tests/fixes-102.test.mjs"
   },
-  "version": "1.0.1"
+  "version": "1.0.2"
 }

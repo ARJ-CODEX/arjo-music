@@ -1,19 +1,19 @@
 # ARJO Music
 
-**Your music, center stage.** ARJO Music is a polished, fully offline Android
+**Your music, center stage.** ARJO Music is a polished, fully offline Android and Linux
 player for your own audio files, by A.R.J. No account, no streaming service,
-no ads, no tracking — and no internet permission.
+no ads, no tracking — and no internet permission on Android.
 
 ![ARJO Music icon](icon-192.png)
 
 <!-- download-status:start -->
 ## Download
 
-**Current version:** 1.0.1 (2026-12-17)
+**Current version:** 1.0.2 (2026-12-19)
 
-**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/arjo-music/releases) (tag `v1.0.1`)
+**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/arjo-music/releases) (tag `v1.0.2`)
 
-Version 1.0.1 is a native Android release by A.R.J. Download `ARJO-Music-1.0.1-android.apk` from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.
+Version 1.0.2 is a native Android and Linux release by A.R.J. Download `ARJO-Music-1.0.2-android.apk` for Android (signed with the A.R.J Android release key), or `ARJO-Music-1.0.2-linux-x86_64.AppImage` / `ARJO-Music-1.0.2-linux-amd64.deb` for Linux (unsigned) from the official GitHub Releases page above. There is no Web/PWA release.
 
 ### Verify before installing
 
@@ -25,7 +25,7 @@ Version 1.0.1 is a native Android release by A.R.J. Download `ARJO-Music-1.0.1-a
 
 ## Back button and exiting
 
-Back inside ARJO Music works immediately: it closes the open panel, sheet, or view and returns to the previous screen. Back on the main (root) screen does not exit silently; it asks **Stay** or **Exit** first. If unsaved changes or a running operation would be lost, the prompt says so clearly, and unsaved edits ask **Discard** or **Keep editing** instead of being lost silently.
+Back inside ARJO Music works immediately: it closes the open panel, sheet, or view and returns to the previous screen. Back on the main (root) screen does not exit silently; it asks **Stay** or **Exit** first. Closing the Linux window asks **Stay** or **Exit** too, and warns while music is playing. If unsaved changes or a running operation would be lost, the prompt says so clearly, and unsaved edits ask **Discard** or **Keep editing** instead of being lost silently.
 
 ## Highlights
 
@@ -47,14 +47,19 @@ Back inside ARJO Music works immediately: it closes the open panel, sheet, or vi
   so the player can be explored without any files.
 - **Calm when you want it** — hamburger drawer, bottom navigation, mini
   player, reduced-motion support, large touch targets, readable type.
+- **Native Linux desktop app** — AppImage and deb with native open dialogs
+  for importing audio, backups and playlists, and native save dialogs for
+  backup and playlist exports.
 
-## Honest limits
+![ARJO Music on Linux](docs/screenshot-linux-102.png)
 
-Background playback continues only while Android keeps the app process
-alive; this version has no lock-screen/notification player or native media
-service (planned for Pro). Waveform analysis is skipped for files over
-60 MB or longer than 30 minutes to protect memory; seeking still works. Only import audio you have
-the right to play.
+## Background playback
+
+On Android, background playback continues while Android keeps the app process
+alive; a lock-screen/notification player with a native media service is
+planned for Pro. Waveform analysis is skipped for files over 60 MB or longer
+than 30 minutes to protect memory; seeking still works. Only import audio you
+have the right to play.
 
 ## Guide
 
@@ -68,9 +73,12 @@ The complete user guide is inside the app (menu → User guide) and in
 - `rust/peaks.rs` — `no_std` Rust → WebAssembly peaks/loudness core.
 - `android/` — hardened WebView shell + signed APK pipeline
   (`python3 android/build.py`).
-- Tests: `npm test` (21 unit tests) and `npm run smoke` (headless Chromium
-  heavy-usage flow: import, play, seek, EQ, queue, playlists, hostile
-  imports, focus trap, small-screen overflow).
+- `main.js` / `preload.js` — hardened Electron shell for Linux (isolated
+  renderer, native open/save dialogs, Stay/Exit window close);
+  `npm run dist:linux` builds the AppImage and deb.
+- Tests: `npm test` (unit + Linux shell tests) and `npm run smoke` (headless
+  Chromium heavy-usage flow: import, play, seek, EQ, queue, playlists,
+  hostile imports, focus trap, small-screen overflow).
 
 ## License
 

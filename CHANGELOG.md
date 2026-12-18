@@ -2,6 +2,26 @@
 
 Official downloads: https://github.com/ARJ-CODEX/arjo-music/releases
 
+## 1.0.2
+
+- Native Linux desktop app (Electron, AppImage + deb, unsigned) with the
+  full Android feature set: library, Now Playing stage, playlists, queue,
+  equalizer, visualizer, waveform seeking, lyrics, sleep timer, stats.
+- Linux native open dialogs for audio, backup and playlist import; native
+  save dialogs for backup and playlist (JSON/M3U) export, with honest
+  saved/canceled feedback. Renderer stays isolated (context isolation,
+  sandbox, no Node access, trusted-sender IPC, navigation lockdown).
+- Closing the Linux window asks Stay/Exit first and warns while music is
+  playing, matching the Android Back law.
+- Quality fixes: shuffle base-queue sync, queue position re-anchoring,
+  broken-track skip timer, unsaved-lyrics autosave, storage-failure
+  toasts, settings controls no longer counted as unsaved edits, deferred
+  export serialization, debounced slider saves, vinyl pause without
+  snap-back, current-row tap toggles playback, stronger text contrast,
+  waveform pointer-cancel cleanup, and RMS tail analysis.
+- Android APK rebuilt and signed with the stable A.R.J release key
+  (versionCode 10002).
+
 ## 1.0.1
 
 - Back law: pressing Back on the main screen now asks Stay/Exit before closing; unsaved form edits (and running work where applicable) ask Discard/Keep editing instead of being lost silently. Ordinary internal Back stays immediate.

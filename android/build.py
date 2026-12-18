@@ -15,8 +15,24 @@ JAR = NB / "toolchain/android-sdk/platforms/android-35/android.jar"
 JDK = NB / "toolchain/jdk21"
 SIGN = ROOT / "native-signing"
 EXPECTED = "9aa27638b892a5b50a9501d4039a158b54abbb75e5b633234c76dacfa7e9afdc"
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 PKG = "com.arj.arjomusic"
+RELEASE_NOTES = """# ARJO Music 1.0.2 for Android and Linux
+
+A polished offline music player by A.R.J for your own audio files. No account, no streaming, no tracking.
+
+- New in 1.0.2: a native Linux desktop app (AppImage and deb) with the same library, Now Playing stage, playlists, queue, equalizer, visualizer, waveform seeking, lyrics, sleep timer and stats as Android.
+- On Linux, importing music, backups and playlists opens a native open dialog, and exporting a backup or playlist opens a native save dialog, so you choose exactly where each file is read from and written to. Closing the Linux window asks Stay or Exit first, and warns while music is playing.
+- Import many audio files at once; title/artist/album read from ID3 tags or file names, duration from the audio itself. Library stored privately on the device.
+- Flagship Now Playing stage: spinning vinyl with tonearm, real-time spectrum visualizer, waveform seeking computed from the track samples (Rust/WASM core with JavaScript fallback), loudness readout, animated equalizer bars.
+- Playlists (create, rename, add, play, shuffle, export/import JSON and M3U), queue with play-next, shuffle, repeat off/all/one, favorites, recently played, search and six sort orders.
+- 5-band equalizer with ten presets and a safety limiter, playback speed 0.5x-2x, sleep timer, per-track lyrics, listening stats and top tracks.
+- Backup export/import (metadata only) with hostile-safe validation; generated original test tone to explore without files.
+- Hamburger drawer, bottom navigation, mini player, reduced-motion support, complete in-app guide.
+- Back law: Back on the main screen asks Stay/Exit; unsaved edits ask Discard/Keep editing instead of being lost silently.
+- The Android APK is signed with the A.R.J Android release key. The Linux AppImage and deb are unsigned.
+- Official downloads: https://github.com/ARJ-CODEX/arjo-music/releases (tag `v1.0.2`). Verify assets against `SHA256SUMS`.
+"""
 import os
 env = dict(os.environ, JAVA_HOME=str(JDK),
            PATH=str(JDK / "bin") + ":" + os.environ["PATH"],
@@ -110,7 +126,7 @@ def main():
     pkg_info = re.search(
         r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'",
         badging).groups()
-    assert pkg_info == (PKG, "10001", VERSION), pkg_info
+    assert pkg_info == (PKG, "10002", VERSION), pkg_info
     final_dex = {c for c in dex_classes(dest)
                  if c.startswith("L" + PKG.replace(".", "/") + "/")}
     assert final_dex == expected, (final_dex, expected)
@@ -120,41 +136,14 @@ def main():
     assert shipped == sorted(ASSETS), shipped
 
     notes = out_dir / "RELEASE_NOTES.md"
-    notes.write_text(
-        "# ARJO Music 1.0.1 for Android\n\n"
-        "A polished offline music player by A.R.J for your own audio files. "
-        "No account, no streaming, no tracking, no internet permission.\n\n"
-        "- Import many audio files at once; title/artist/album read from ID3 tags "
-        "or file names, duration from the audio itself. Library stored privately on the phone.\n"
-        "- Flagship Now Playing stage: spinning vinyl with tonearm, real-time spectrum "
-        "visualizer, waveform seeking computed from the track samples (Rust/WASM core "
-        "with JavaScript fallback), loudness readout, animated equalizer bars.\n"
-        "- Playlists (create, rename, add, play, shuffle, export/import JSON and M3U), "
-        "queue with play-next, shuffle, repeat off/all/one, favorites, recently played, "
-        "search and six sort orders.\n"
-        "- 5-band equalizer with ten presets and a safety limiter, playback speed "
-        "0.5x-2x, sleep timer, per-track lyrics, listening stats and top tracks.\n"
-        "- Backup export/import (metadata only) with hostile-safe validation; "
-        "generated original test tone to explore without files.\n"
-        "- Hamburger drawer, bottom navigation, mini player, reduced-motion support, "
-        "complete in-app guide.\n"
-        "- Honest limit: background playback continues only while Android keeps the "
-        "app process alive; there is no lock-screen/notification player in this version "
-        "(native media service planned for Pro).\n"
-        "- Hardened Android shell: predictive back, WebView lifecycle teardown, "
-        "file-chooser callback cleanup, state-restore fallback, runtime-only asset "
-        "whitelist, recursive dex completeness verification.\n"
-        "- Heavy-test hardening: system save dialog for exports (WebView cannot "
-        "download blob URLs), modal focus trap and back-history discipline, "
-        "hostile backup/playlist/ID3 handling, EQ Custom persistence, and "
-        "storage-failure reporting instead of silent data loss.\n"
-        "- Back law: Back on the main screen asks Stay/Exit; unsaved edits ask "
-        "Discard/Keep editing instead of being lost silently.\n"
-        "- Signed with the A.R.J Android release key. Android only.\n")
+    notes.write_text(RELEASE_NOTES)
     sums = out_dir / "SHA256SUMS"
+    names = [dest.name,
+             f"ARJO-Music-{VERSION}-linux-x86_64.AppImage",
+             f"ARJO-Music-{VERSION}-linux-amd64.deb", "RELEASE_NOTES.md"]
     sums.write_text("".join(
         f"{sha256(out_dir / name)}  {name}\n"
-        for name in (dest.name, "RELEASE_NOTES.md")))
+        for name in names if (out_dir / name).exists()))
     subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=out_dir,
                    check=True, capture_output=True, text=True)
     print(f"OK {dest} bytes={dest.stat().st_size} sha256={sha256(dest)} "
