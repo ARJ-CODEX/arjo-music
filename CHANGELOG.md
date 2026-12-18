@@ -2,6 +2,24 @@
 
 Official downloads: https://github.com/ARJ-CODEX/arjo-music/releases
 
+## 1.0.3
+
+- Reliability fixes: Escape/Back on the Stay/Exit dialog now runs the Stay
+  path (Linux window can never become unclosable); Linux import has a total
+  size budget; IndexedDB load failure no longer wipes playlist memberships
+  and DB open can retry; imports are serialized and wait for library load;
+  lyrics edited in the modal are never overwritten by a stale panel; backup
+  restore is idempotent and never collapses duplicate recordings; playlist
+  matching scores title/artist above duplicate file names and counts repeats;
+  import dedupe includes file size; queue position is arithmetic so duplicate
+  tracks keep their occurrence; Play-next after removing the current track
+  keeps the upcoming queue; waveform analysis decodes at 8 kHz with tighter
+  gates; Android export toast is honest and concurrent exports are rejected;
+  playlist caps fit localStorage quota; MediaSession play/pause state is
+  correct; bfcache restore keeps the audio graph.
+- Android APK rebuilt and signed with the stable A.R.J release key
+  (versionCode 10003).
+
 ## 1.0.2
 
 - Native Linux desktop app (Electron, AppImage + deb, unsigned) with the

@@ -67,14 +67,17 @@
   function db() {
     if (dbPromise) return dbPromise;
     dbPromise = new Promise(function (resolve) {
-      if (!window.indexedDB) return resolve(null);
+      if (!window.indexedDB) { dbPromise = null; return resolve(null); }
       var req = indexedDB.open("arjo-music", 1);
       req.onupgradeneeded = function () { req.result.createObjectStore("tracks", { keyPath: "id" }); };
       req.onsuccess = function () { resolve(req.result); };
-      req.onerror = function () { resolve(null); };
+      /* A transient failure must not be cached forever: allow retry. */
+      req.onerror = function () { dbPromise = null; resolve(null); };
+      req.onblocked = function () { dbPromise = null; resolve(null); };
     });
     return dbPromise;
   }
+  var libraryReady = false, libraryReadyPromise = null;
   function idb(op, arg) {
     return db().then(function (d) {
       if (!d) return null;
@@ -564,7 +567,8 @@
     /* Android WebView has no blob-download handling: the native shell
        exposes a save bridge (system save dialog). Browsers use a blob. */
     if (window.ArjoNativeSave && window.ArjoNativeSave.saveText) {
-      try { window.ArjoNativeSave.saveText(name, type, text); toast(done); return; }
+      try { window.ArjoNativeSave.saveText(name, type, text);
+        toast("Choose where to save " + name); return; }
       catch (e) { /* fall through to blob */ }
     }
     var url = URL.createObjectURL(new Blob([text], { type: type }));
@@ -606,7 +610,7 @@
   function aboutModal(replaceHistory) {
     openModal("About & Pro",
       '<div class="about-hero"><img src="icon-192.png" alt="" width="92" height="92">' +
-      "<h3>ARJO Music 1.0.2</h3>" +
+      "<h3>ARJO Music 1.0.3</h3>" +
       '<p class="panel-note">A polished offline player for your own audio files.<br>ARJO brand · by A.R.J · Android & Linux</p></div>' +
       '<div class="guide-sec"><h4>Free, complete core</h4><p>Library, playlists, queue, shuffle and repeat, ' +
       "5-band equalizer with presets, real-time visualizer, waveform seeking, lyrics, sleep timer, stats and backup — all free, all offline.</p></div>" +
@@ -645,11 +649,19 @@
     f.text().then(function (text) {
       var backup = Core.sanitizeBackup(JSON.parse(text));
       var byKey = Object.create(null);
-      allMetas().forEach(function (t) { byKey[(t.title + "|" + t.artist).toLowerCase()] = t; });
-      var matched = 0, idMap = Object.create(null);
+      allMetas().forEach(function (t) {
+        var k = (t.title + "|" + t.artist + "|" + Math.round(t.duration || 0)).toLowerCase();
+        if (!byKey[k]) byKey[k] = t;
+        var kf = (t.fileName || "").toLowerCase();
+        if (kf && !byKey["f|" + kf]) byKey["f|" + kf] = t;
+      });
+      var matched = 0, idMap = Object.create(null), usedLocal = Object.create(null);
       backup.tracks.forEach(function (bt) {
-        var local = byKey[(bt.title + "|" + bt.artist).toLowerCase()];
+        var local = byKey[(bt.title + "|" + bt.artist + "|" + Math.round(bt.duration || 0)).toLowerCase()] ||
+          (bt.fileName ? byKey["f|" + bt.fileName.toLowerCase()] : null);
+        if (local && usedLocal[local.id]) local = null; /* duplicates never collapse */
         if (local) {
+          usedLocal[local.id] = 1;
           idMap[bt.id] = local.id; matched++;
           var r = state.tracks.get(local.id);
           r.meta.favorite = bt.favorite || r.meta.favorite;
@@ -661,7 +673,15 @@
       var addedPl = 0;
       backup.playlists.forEach(function (bp) {
         if (state.playlists.length >= Core.MAX_PLAYLISTS) return;
-        var ids = bp.trackIds.map(function (id) { return idMap[id]; }).filter(Boolean);
+        var seen = Object.create(null);
+        var ids = bp.trackIds.map(function (id) { return idMap[id]; })
+          .filter(function (id) { if (!id || seen[id]) return false; seen[id] = 1; return true; });
+        if (!ids.length) return; /* never add empty shells */
+        var exists = state.playlists.some(function (p) {
+          return p.name === bp.name && p.trackIds.length === ids.length &&
+            p.trackIds.every(function (id, i) { return id === ids[i]; });
+        });
+        if (exists) return; /* restoring twice must not duplicate */
         state.playlists.push({ id: Core.uid("pl"), name: bp.name, trackIds: ids, createdAt: Date.now() });
         addedPl++;
       });
@@ -703,6 +723,7 @@
       '<button class="primary-btn" id="clYes" type="button">Clear library</button></div>', function () {
         $("clNo").addEventListener("click", closeModal);
         $("clYes").addEventListener("click", function () {
+          if (!libraryReady) { toast("Library is still loading; try again in a moment"); closeModal(); return; }
           stopPlayback(); setSleep(0);
           audio.removeAttribute("src"); audio.load();
           state.tracks.forEach(function (r) { if (r.url) URL.revokeObjectURL(r.url); });
@@ -812,10 +833,16 @@
   }
   function enqueue(id, mode) {
     if (state.queue.length >= Core.MAX_TRACKS) { toast("Queue is full"); return; }
-    if (!state.queue.length || state.pos < 0) {
+    if (!state.queue.length) {
       state.queue = [id]; state.baseQueue = [id]; state.pos = 0;
       loadAndPlay(id, false);
       toast(mode === "next" ? "Queued and ready" : "Added to queue");
+    } else if (state.pos < 0) {
+      /* Current track was removed but upcoming queue remains: insert
+         into it instead of discarding every upcoming track. */
+      if (mode === "next") { state.queue.unshift(id); state.baseQueue.unshift(id); }
+      else { state.queue.push(id); state.baseQueue.push(id); }
+      toast(mode === "next" ? "Playing next" : "Added to queue");
     } else {
       state.queue = Core.queueInsert(state.queue, state.pos, id, mode);
       state.baseQueue = Core.queueInsert(state.baseQueue, state.baseQueue.indexOf(state.currentId), id, mode);
@@ -853,11 +880,11 @@
   }
   function step(dir, manual) {
     if (!state.queue.length) return;
-    /* B12: pos may be stale after queue edits; re-anchor to current. */
-    if (state.pos < 0 || state.pos >= state.queue.length ||
-        state.queue[state.pos] !== state.currentId) {
+    /* Trust an in-range pos (duplicate tracks: indexOf finds the wrong
+       occurrence); only re-anchor when pos is out of range. */
+    if (state.pos < 0 || state.pos >= state.queue.length) {
       var anchored = state.queue.indexOf(state.currentId);
-      if (anchored >= 0) state.pos = anchored;
+      state.pos = anchored >= 0 ? anchored : 0;
     }
     var n = Core.nextPosition(state.pos, state.queue.length, state.settings.repeat, dir, manual);
     if (n < 0) { stopPlayback(); toast("End of queue"); return; }
@@ -891,7 +918,10 @@
     }
     syncPlayUI(); maybeStartViz(); updateMediaSession(meta(state.currentId));
   });
-  audio.addEventListener("pause", function () { syncPlayUI(); stopViz(); drawWave(); });
+  audio.addEventListener("pause", function () {
+    syncPlayUI(); stopViz(); drawWave();
+    try { if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "paused"; } catch (e) {}
+  });
   audio.addEventListener("ended", function () { step(1, false); });
   audio.addEventListener("loadedmetadata", function () {
     var t = meta(state.currentId);
@@ -980,6 +1010,10 @@
     $("favNowBtn").textContent = t && t.favorite ? "♥ Favorited" : "♡ Favorite";
     $("favNowBtn").classList.toggle("on", !!(t && t.favorite));
     var lyricsEl = $("lyricsText");
+    if (t && lyricsEl.dataset.trackId === t.id && !lyricsEl.dataset.dirty &&
+        lyricsEl.value !== t.lyrics) {
+      lyricsEl.value = t.lyrics; /* edited via modal: refresh, never overwrite */
+    }
     if (lyricsEl.dataset.trackId !== (t ? t.id : "")) {
       /* B5: unsaved lyrics for the previous track are saved, not lost,
          when playback moves to another track. */
@@ -990,6 +1024,7 @@
       }
       lyricsEl.value = t ? t.lyrics : "";
       lyricsEl.dataset.trackId = t ? t.id : "";
+      delete lyricsEl.dataset.dirty;
     }
     var mini = $("miniPlayer");
     mini.hidden = !t;
@@ -1021,10 +1056,11 @@
       if (i === state.pos) { toast("That track is playing now"); return; }
       var removedId = state.queue[i];
       state.queue.splice(i, 1);
-      /* B1/B12: keep baseQueue and pos in sync with the visible queue. */
+      /* Duplicate tracks: adjust pos arithmetically; indexOf would
+         re-anchor to the wrong occurrence. */
       var bi = state.baseQueue.indexOf(removedId);
       if (bi >= 0) state.baseQueue.splice(bi, 1);
-      state.pos = state.currentId ? state.queue.indexOf(state.currentId) : -1;
+      if (i < state.pos) state.pos--;
       renderQueue();
     }
   });
@@ -1041,7 +1077,9 @@
         artwork: [{ src: "icon-512.png", sizes: "512x512", type: "image/png" }]
       });
       navigator.mediaSession.playbackState = audio.paused ? "paused" : "playing";
-      navigator.mediaSession.setActionHandler("play", togglePlay);
+      navigator.mediaSession.setActionHandler("play", function () {
+        ensureGraph(); if (audio.paused) audio.play().catch(function () {});
+      });
       navigator.mediaSession.setActionHandler("pause", function () { audio.pause(); });
       navigator.mediaSession.setActionHandler("nexttrack", function () { step(1, true); });
       navigator.mediaSession.setActionHandler("previoustrack", function () { step(-1, true); });
@@ -1110,10 +1148,12 @@
   document.querySelectorAll(".panel-close").forEach(function (b) {
     b.addEventListener("click", function () { $(b.dataset.close).hidden = true; });
   });
+  $("lyricsText").addEventListener("input", function () { this.dataset.dirty = "1"; });
   $("lyricsSaveBtn").addEventListener("click", function () {
     var r = state.tracks.get(state.currentId);
     if (!r) { toast("Play a track first"); return; }
     r.meta.lyrics = $("lyricsText").value.slice(0, 20000);
+    delete $("lyricsText").dataset.dirty;
     persistTrack(r).then(function (ok) { if (ok) toast("Lyrics saved for " + r.meta.title); });
   });
   var seek = $("seekSlider");
@@ -1322,10 +1362,14 @@
     if (!rec || rec.peaks || rec.analyzing) return;
     /* Protect memory: a small compressed file can decode to hours of PCM.
        Gate on both file size and known duration; seek still works. */
-    if (rec.blob.size > 60 * 1024 * 1024) return;
-    if (rec.meta.duration > 1800) return;
+    if (rec.blob.size > 30 * 1024 * 1024) return;
+    if (!rec.meta.duration || rec.meta.duration > 900) return;
     rec.analyzing = true;
     rec.blob.arrayBuffer().then(function (buf) {
+      /* Decode at 8 kHz via OfflineAudioContext: full-rate decode of a
+         long track expands to hundreds of MB and can OOM the WebView. */
+      var OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (OC) return new OC(1, 1, 8000).decodeAudioData(buf.slice(0));
       ensureGraph();
       var ctx = actx || new (window.AudioContext || window.webkitAudioContext)();
       return ctx.decodeAudioData(buf.slice(0));
@@ -1383,9 +1427,19 @@
       el.src = url;
     });
   }
+  var importChain = Promise.resolve();
   function importFiles(files) {
     var list = Array.from(files || []);
     if (!list.length) return Promise.resolve();
+    /* Serialize imports and wait for the initial library load, so
+       concurrent imports / init race cannot insert duplicates. */
+    var run = importChain.then(function () {
+      return libraryReady ? null : libraryReadyPromise;
+    }).then(function () { return importFilesNow(list); });
+    importChain = run.catch(function () {});
+    return run;
+  }
+  function importFilesNow(list) {
     toast("Importing " + list.length + " file" + (list.length === 1 ? "" : "s") + "\u2026");
     var added = 0, dupes = 0, failed = [], unsaved = 0, pendingPersists = [];
     var existing = Object.create(null);
@@ -1538,7 +1592,10 @@
       actx = null; analyser = null; gainNode = null; eqNodes = []; graphReady = false;
     }
   }
-  window.addEventListener("pagehide", cleanup);
+  window.addEventListener("pagehide", function (e) {
+    if (e.persisted) { saveKv(); return; } /* bfcache restore must keep graph/urls */
+    cleanup();
+  });
   window.addEventListener("beforeunload", function () { saveKv(); });
 
   /* ---------- init ---------- */
@@ -1546,8 +1603,15 @@
   buildEq();
   applySettings();
   history.replaceState({ view: "library" }, "");
-  idb("getAll").then(function (rows) {
-    (Array.isArray(rows) ? rows.slice(0, Core.MAX_TRACKS) : []).forEach(function (row) {
+  libraryReadyPromise = idb("getAll").then(function (rows) {
+    if (!Array.isArray(rows)) {
+      /* Load failed (not an empty library): keep playlist memberships
+         intact instead of filtering them to [] and persisting the loss. */
+      libraryReady = true;
+      toast("Library could not be loaded from device storage; playlists kept as-is");
+      renderAll(); return;
+    }
+    rows.slice(0, Core.MAX_TRACKS).forEach(function (row) {
       if (!row || !(row.blob instanceof Blob)) return;
       var m = Core.sanitizeTrack(row);
       if (!m || state.tracks.has(m.id)) return;
@@ -1571,6 +1635,7 @@
       audio.playbackRate = state.settings.speed;
       renderAll(); drawWave();
     }
+    libraryReady = true;
     loadWasm(); /* warm the Rust core; JS fallback covers any failure */
   });
   renderAll();
@@ -1593,7 +1658,7 @@
         return (typeof audio !== "undefined" && audio && !audio.paused)
           ? "Music is playing. Exit ARJO Music and stop playback, or stay?" : null;
       } };
-    var initial = new WeakMap(), dirty = new Set(), dialog = null;
+    var initial = new WeakMap(), dirty = new Set(), dialog = null, dialogOnStay = null;
     function excluded(el) {
       if (!el || !el.matches || !el.matches("input,textarea,select")) return true;
       var t = (el.type || "").toLowerCase();
@@ -1626,7 +1691,12 @@
       return out;
     }
     function inLayer(el) { return !!(CFG.layerSel && el.closest(CFG.layerSel)); }
-    function closeDialog() { if (dialog) { dialog.remove(); dialog = null; } }
+    function closeDialog(runStay) {
+      if (!dialog) return;
+      dialog.remove(); dialog = null;
+      var stay = dialogOnStay; dialogOnStay = null;
+      if (runStay && stay) stay();
+    }
     function showDialog(title, message, stayLabel, actLabel, onAct, onStay) {
       closeDialog();
       var wrap = document.createElement("div");
@@ -1651,9 +1721,10 @@
       var act = document.createElement("button");
       act.type = "button"; act.textContent = actLabel;
       act.style.cssText = "flex:1;min-height:48px;border-radius:12px;border:0;background:linear-gradient(145deg,#e0202e,#8f0f1a);color:#fff;font:inherit;font-weight:700;cursor:pointer;padding:10px 14px";
-      stay.addEventListener("click", function () { closeDialog(); if (onStay) onStay(); });
-      act.addEventListener("click", function () { closeDialog(); onAct(); });
-      wrap.addEventListener("click", function (e) { if (e.target === wrap) { closeDialog(); if (onStay) onStay(); } });
+      dialogOnStay = onStay || null;
+      stay.addEventListener("click", function () { closeDialog(true); });
+      act.addEventListener("click", function () { closeDialog(false); onAct(); });
+      wrap.addEventListener("click", function (e) { if (e.target === wrap) closeDialog(true); });
       row.append(stay, act); card.append(h, p, row); wrap.append(card);
       document.body.append(wrap); dialog = wrap;
       stay.focus();
@@ -1689,7 +1760,7 @@
        ArjNative.stayApp so the next close asks again. */
     window.__arjRequestExit = function () {
       return new Promise(function (resolve) {
-        if (dialog) { resolve(false); return; }
+        if (dialog) { resolve(true); return; } /* prompt already open */
         var warn = CFG.rootWarn ? CFG.rootWarn() : null;
         var outside = dirtyEls().filter(function (el) { return !inLayer(el); });
         var msg = warn || (outside.length
@@ -1704,7 +1775,7 @@
       });
     };
     window.__arjBack = function () {
-      if (dialog) { closeDialog(); return "handled"; }
+      if (dialog) { closeDialog(true); return "handled"; }
       var layerDirty = dirtyEls().filter(inLayer);
       if (CFG.layerOpen() && layerDirty.length) return discardPrompt();
       if (CFG.layerOpen()) {
@@ -1732,7 +1803,7 @@
     }, true);
     document.addEventListener("keydown", function (e) {
       if (e.key !== "Escape") return;
-      if (dialog) { e.preventDefault(); e.stopPropagation(); closeDialog(); return; }
+      if (dialog) { e.preventDefault(); e.stopPropagation(); closeDialog(true); return; }
       if (CFG.layerOpen() && dirtyEls().filter(inLayer).length) {
         e.preventDefault(); e.stopPropagation(); discardPrompt();
       }

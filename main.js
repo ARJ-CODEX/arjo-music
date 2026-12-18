@@ -19,7 +19,7 @@ let closePromptInFlight = false;
 const MAX_SAVE_BYTES = 64 * 1024 * 1024;
 const AUDIO_EXTS = ['mp3','m4a','aac','ogg','opus','wav','flac','webm'];
 const OPEN_KINDS = {
-  audio: { title: 'Import music', multi: true, maxBytes: 1024*1024*1024, maxFiles: 2000,
+  audio: { title: 'Import music', multi: true, maxBytes: 1024*1024*1024, maxFiles: 2000, maxTotalBytes: 512*1024*1024,
     filters: [{ name: 'Audio files', extensions: AUDIO_EXTS }, { name: 'All files', extensions: ['*'] }] },
   backup: { title: 'Import ARJO Music backup', multi: false, maxBytes: 32*1024*1024, maxFiles: 1,
     filters: [{ name: 'ARJO Music backup (JSON)', extensions: ['json'] }] },
@@ -87,11 +87,16 @@ ipcMain.handle('arj:open-files', async (event, payload) => {
   }
   const paths = result.filePaths.slice(0, spec.maxFiles);
   const files = [];
+  let totalBytes = 0; /* total budget: per-file caps alone allow OOM */
   for (const filePath of paths) {
     try {
       const st = await fs.promises.stat(filePath);
       if (!st.isFile()) { files.push({ name: path.basename(filePath), error: 'not a file' }); continue; }
       if (st.size > spec.maxBytes) { files.push({ name: path.basename(filePath), error: 'file too large' }); continue; }
+      if (spec.maxTotalBytes && totalBytes + st.size > spec.maxTotalBytes) {
+        files.push({ name: path.basename(filePath), error: 'import size limit reached; import the rest in a second batch' }); continue;
+      }
+      totalBytes += st.size;
       const data = await fs.promises.readFile(filePath);
       if (data.byteLength > spec.maxBytes) { files.push({ name: path.basename(filePath), error: 'file too large' }); continue; }
       files.push({ name: path.basename(filePath), data: new Uint8Array(data) });

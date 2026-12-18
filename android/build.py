@@ -15,13 +15,13 @@ JAR = NB / "toolchain/android-sdk/platforms/android-35/android.jar"
 JDK = NB / "toolchain/jdk21"
 SIGN = ROOT / "native-signing"
 EXPECTED = "9aa27638b892a5b50a9501d4039a158b54abbb75e5b633234c76dacfa7e9afdc"
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 PKG = "com.arj.arjomusic"
-RELEASE_NOTES = """# ARJO Music 1.0.2 for Android and Linux
+RELEASE_NOTES = """# ARJO Music 1.0.3 for Android and Linux
 
 A polished offline music player by A.R.J for your own audio files. No account, no streaming, no tracking.
 
-- New in 1.0.2: a native Linux desktop app (AppImage and deb) with the same library, Now Playing stage, playlists, queue, equalizer, visualizer, waveform seeking, lyrics, sleep timer and stats as Android.
+- New in 1.0.3: reliability fixes — Escape on the Linux Stay/Exit dialog no longer traps the window, imports are size-budgeted and serialized, a storage load failure can no longer wipe playlist memberships, backup restore is idempotent, playlist matching prefers title/artist over duplicate file names, distinct recordings are no longer rejected as duplicates, queue position survives duplicate tracks, waveform analysis decodes at low rate to avoid memory spikes, and Android export feedback is honest.
 - On Linux, importing music, backups and playlists opens a native open dialog, and exporting a backup or playlist opens a native save dialog, so you choose exactly where each file is read from and written to. Closing the Linux window asks Stay or Exit first, and warns while music is playing.
 - Import many audio files at once; title/artist/album read from ID3 tags or file names, duration from the audio itself. Library stored privately on the device.
 - Flagship Now Playing stage: spinning vinyl with tonearm, real-time spectrum visualizer, waveform seeking computed from the track samples (Rust/WASM core with JavaScript fallback), loudness readout, animated equalizer bars.
@@ -31,7 +31,7 @@ A polished offline music player by A.R.J for your own audio files. No account, n
 - Hamburger drawer, bottom navigation, mini player, reduced-motion support, complete in-app guide.
 - Back law: Back on the main screen asks Stay/Exit; unsaved edits ask Discard/Keep editing instead of being lost silently.
 - The Android APK is signed with the A.R.J Android release key. The Linux AppImage and deb are unsigned.
-- Official downloads: https://github.com/ARJ-CODEX/arjo-music/releases (tag `v1.0.2`). Verify assets against `SHA256SUMS`.
+- Official downloads: https://github.com/ARJ-CODEX/arjo-music/releases (tag `v1.0.3`). Verify assets against `SHA256SUMS`.
 """
 import os
 env = dict(os.environ, JAVA_HOME=str(JDK),
@@ -126,7 +126,7 @@ def main():
     pkg_info = re.search(
         r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'",
         badging).groups()
-    assert pkg_info == (PKG, "10002", VERSION), pkg_info
+    assert pkg_info == (PKG, "10003", VERSION), pkg_info
     final_dex = {c for c in dex_classes(dest)
                  if c.startswith("L" + PKG.replace(".", "/") + "/")}
     assert final_dex == expected, (final_dex, expected)

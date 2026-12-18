@@ -8,7 +8,8 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var MAX_TRACKS = 2000, MAX_PLAYLISTS = 200, MAX_PER_PLAYLIST = 2000;
+  /* Caps sized so playlists JSON stays well under localStorage quota. */
+  var MAX_TRACKS = 2000, MAX_PLAYLISTS = 50, MAX_PER_PLAYLIST = 2000;
   var MAX_STR = 300, MAX_LYRICS = 20000;
   var EQ_FREQS = [60, 230, 910, 3600, 14000];
   var EQ_PRESETS = {
@@ -295,7 +296,11 @@
     return q;
   }
   function dedupeKey(t) {
-    return (str(t.title).toLowerCase() + "|" + str(t.artist).toLowerCase() + "|" + Math.round(Number(t.duration) || 0));
+    /* Size included: distinct recordings (live/remaster) with the same
+       title/artist/duration must not be rejected as duplicates, and an
+       unknown (0) duration must never collide on its own. */
+    return (str(t.title).toLowerCase() + "|" + str(t.artist).toLowerCase() + "|" +
+      Math.round(Number(t.duration) || 0) + "|" + Math.round(Number(t.size) || 0));
   }
   function statsSummary(tracks, stats) {
     var totalDur = 0, favs = 0, plays = 0;
@@ -347,18 +352,25 @@
       }).filter(function (e) { return e.title || e.fileName; }) };
   }
   function matchEntries(entries, tracks) {
-    var byFile = nullMap(), byKey = nullMap();
-    (Array.isArray(tracks) ? tracks : []).forEach(function (t) {
-      if (!t) return;
-      if (t.fileName) byFile[t.fileName.toLowerCase()] = t.id;
-      byKey[(t.title + "|" + t.artist).toLowerCase()] = t.id;
-    });
+    /* Score matches: title+artist beats filename (duplicate names like
+       01.mp3 are common), duration breaks ties. Repeats count as missing
+       so the import report never under-reports. */
+    var list = (Array.isArray(tracks) ? tracks : []).filter(Boolean);
     var ids = [], seenIds = nullMap(), missing = 0;
     (Array.isArray(entries) ? entries : []).forEach(function (e) {
       if (!e) return;
-      var id = (e.fileName && byFile[String(e.fileName).toLowerCase()]) ||
-        byKey[((e.title || "") + "|" + (e.artist || "")).toLowerCase()];
-      if (id && !seenIds[id]) { seenIds[id] = 1; ids.push(id); } else if (!id) missing++;
+      var best = null, bestScore = 0, tied = false;
+      list.forEach(function (t) {
+        var score = 0;
+        if (e.title && t.title && e.title.toLowerCase() === t.title.toLowerCase()) score += 4;
+        if (e.artist && t.artist && e.artist.toLowerCase() === t.artist.toLowerCase()) score += 2;
+        if (e.fileName && t.fileName && String(e.fileName).toLowerCase() === t.fileName.toLowerCase()) score += 1;
+        if (e.duration && t.duration && Math.abs(e.duration - t.duration) <= 2) score += 1;
+        if (score > bestScore) { bestScore = score; best = t; tied = false; }
+        else if (score === bestScore && score > 0) tied = true;
+      });
+      if (best && bestScore >= 1 && !(tied && bestScore < 6) && !seenIds[best.id]) { seenIds[best.id] = 1; ids.push(best.id); }
+      else missing++;
     });
     return { ids: ids, missing: missing };
   }

@@ -26,7 +26,7 @@ test("B1-B14 renderer fixes are wired", () => {
   assert.match(css, /\.vinyl\.paused-spin\{animation-play-state:paused\}/, "B9 css");
   assert.match(app, /id === state\.currentId\) \{ togglePlay\(\)/, "B10 row toggle");
   assert.doesNotMatch(css, /color:#ffe9d6;\s*\n?\s*background:linear-gradient\(150deg,var\(--red-l\)/, "B11 contrast");
-  assert.match(app, /re-anchor to current/, "B12 queue pos");
+  assert.match(app, /if \(i < state\.pos\) state\.pos--/, "B12 queue pos arithmetic");
   assert.match(app, /pointercancel/, "B13 pointercancel");
   assert.match(app, /cumulative proportion/, "B14 RMS tail buckets");
   assert.match(app, /only a click on\s*\n?\s*the scrim itself/, "modal scrim ancestor guard");

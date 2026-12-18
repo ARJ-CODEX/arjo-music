@@ -92,7 +92,7 @@
     "dist:linux": "electron-builder --linux AppImage deb --x64",
     "smoke": "node tests/browser-check.mjs",
     "start": "electron .",
-    "test": "node --test tests/arjo-music.test.mjs tests/back-law.test.mjs tests/permanent-tests.test.mjs tests/linux.test.mjs tests/fixes-102.test.mjs"
+    "test": "node --test tests/arjo-music.test.mjs tests/back-law.test.mjs tests/permanent-tests.test.mjs tests/linux.test.mjs tests/fixes-102.test.mjs tests/fixes-103.test.mjs"
   },
-  "version": "1.0.2"
+  "version": "1.0.3"
 }

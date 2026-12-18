@@ -80,6 +80,12 @@ public class MainActivity extends Activity {
                     if (safeName.length() > 120) safeName = safeName.substring(0, 120);
                     String safeMime = "application/json".equals(mime) ? mime
                             : "audio/x-mpegurl".equals(mime) ? mime : "text/plain";
+                    if (pendingSaveText != null) {
+                        Toast.makeText(MainActivity.this,
+                                "Finish the current save first",
+                                Toast.LENGTH_LONG).show();
+                        return;
+                    }
                     pendingSaveText = text;
                     Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
