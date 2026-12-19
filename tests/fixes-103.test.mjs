@@ -13,7 +13,7 @@ test("dedupe distinguishes distinct recordings / unknown duration", () => {
   assert.notEqual(Core.dedupeKey(a), Core.dedupeKey({ ...a, size: 2000 }));
   assert.equal(Core.dedupeKey(a), Core.dedupeKey({ ...a }));
 });
-test("matchEntries prefers title+artist over duplicate filename, counts repeats", () => {
+test("matchEntries prefers title+artist over duplicate filename, duplicate entry is not missing", () => {
   const tracks = [
     { id: "1", title: "One", artist: "A", fileName: "01.mp3", duration: 100 },
     { id: "2", title: "Two", artist: "B", fileName: "01.mp3", duration: 100 },
@@ -22,7 +22,7 @@ test("matchEntries prefers title+artist over duplicate filename, counts repeats"
     { title: "Two", artist: "B", fileName: "01.mp3", duration: 100 },
     { title: "Two", artist: "B", fileName: "01.mp3", duration: 100 },
   ], tracks);
-  assert.deepEqual(m, { ids: ["2"], missing: 1 });
+  assert.deepEqual(m, { ids: ["2"], missing: 0 });
 });
 test("playlist caps fit localStorage quota", () => {
   assert.ok(Core.MAX_PLAYLISTS * Core.MAX_PER_PLAYLIST <= 100000);

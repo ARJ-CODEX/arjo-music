@@ -2,6 +2,53 @@
 
 Official downloads: https://github.com/ARJ-CODEX/arjo-music/releases
 
+## 1.0.4 — 2026-12-19
+
+- Exit prompt now warns about unsaved edits inside an open modal
+  (combined with playing/import/lyrics warnings instead of hiding
+  them); Cancel and history Back ask Discard/Keep editing for a
+  dirty form instead of discarding silently.
+- Starting playback cancels a running sleep-timer fade; multi-word
+  search matches every word, M3U import keeps float EXTINF
+  durations, duplicate playlist entries are not reported missing,
+  progress never exceeds 100%, and byte sizes promote at 1024.
+- Playlist Shuffle play persists the shuffle setting, Add-tracks
+  toggles save debounced (flushed on Done), sleep-timer restore
+  clamps to the 60-minute UI maximum, the UTF-8 export cap treats
+  0 as a real cap, M3U fallback file names cannot contain path
+  separators, and the Linux save dialog falls back to the home
+  folder when Downloads is unavailable.
+
+- Sleep timer expiry is single-fire: the timeout and the playback
+  deadline check share one generation-guarded path, so music pauses
+  (with the gentle fade) and the good-night toast shows exactly once.
+- Back/Close: Android Back consumes an open modal/drawer immediately,
+  so a fast Close tap cannot traverse history a second time; opening
+  a modal/drawer during a history traversal defers its history entry
+  until the traversal settles, and a traversal that never lands can
+  no longer wedge later navigation. Queue/Lyrics panels close on
+  Back (and Escape) in place, as the guide promises, and focus lands
+  on the play button after Play now.
+- Android renderer-crash recreation resets pending Back state; Linux
+  native import batches are capped at 256 MB (larger libraries import
+  in a second batch) with fewer byte copies, and deb dependencies add
+  libxkbcommon0 / libxcb-dri3-0 for minimal systems.
+- Qwen C1-C6: back-dialog Tab ownership, Android back generation
+  invalidation, duplicate-queue position arithmetic, first enqueue
+  play counting, goRoot defined, waveform doc thresholds
+  30 MB / 15 minutes; release assembly script copies Linux assets and
+  regenerates/verifies SHA256SUMS.
+- Back/history: navigating in the same task that closes a modal
+  (Play now, first-playlist creation) no longer desyncs UI and history;
+  the view push waits for the modal traversal to settle, so one Back
+  returns to the previous screen instead of Stay/Exit.
+- Import fingerprint now samples head, middle and tail (legacy head-only
+  fingerprints still dedupe), Android export size cap counts UTF-8
+  bytes, embedded WASM is test-verified byte-identical to the Rust
+  module, deb dependencies accept t64 package names, and the icon
+  generator reproduces the maskable safe-circle icon plus launcher and
+  round launcher icons at every Android density.
+
 ## 1.0.3
 
 - Reliability fixes: Escape/Back on the Stay/Exit dialog now runs the Stay
@@ -78,3 +125,4 @@ Official downloads: https://github.com/ARJ-CODEX/arjo-music/releases
 - Hardened Android shell: predictive back, lifecycle teardown,
   file-chooser callback cleanup, dex completeness verification,
   runtime-only asset whitelist. Signed with the A.R.J release key.
+

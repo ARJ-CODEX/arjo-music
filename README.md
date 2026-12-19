@@ -9,11 +9,11 @@ no ads, no tracking — and no internet permission on Android.
 <!-- download-status:start -->
 ## Download
 
-**Current version:** 1.0.3 (2026-12-19)
+**Current version:** 1.0.4 (2026-12-19)
 
-**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/arjo-music/releases) (tag `v1.0.3`)
+**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/arjo-music/releases) (tag `v1.0.4`)
 
-Version 1.0.3 is a native Android and Linux release by A.R.J. Download `ARJO-Music-1.0.3-android.apk` for Android (signed with the A.R.J Android release key), or `ARJO-Music-1.0.3-linux-x86_64.AppImage` / `ARJO-Music-1.0.3-linux-amd64.deb` for Linux (unsigned) from the official GitHub Releases page above. There is no Web/PWA release.
+Version 1.0.4 is a native Android and Linux release by A.R.J. Download `ARJO-Music-1.0.4-android.apk` for Android (signed with the A.R.J Android release key), or `ARJO-Music-1.0.4-linux-x86_64.AppImage` / `ARJO-Music-1.0.4-linux-amd64.deb` for Linux (unsigned) from the official GitHub Releases page above. There is no Web/PWA release.
 
 ### Verify before installing
 
@@ -57,8 +57,8 @@ Back inside ARJO Music works immediately: it closes the open panel, sheet, or vi
 
 On Android, background playback continues while Android keeps the app process
 alive; a lock-screen/notification player with a native media service is
-planned for Pro. Waveform analysis is skipped for files over 60 MB or longer
-than 30 minutes to protect memory; seeking still works. Only import audio you
+planned for Pro. Waveform analysis is skipped for files over 30 MB or longer
+than 15 minutes to protect memory; seeking still works. Only import audio you
 have the right to play.
 
 ## Guide

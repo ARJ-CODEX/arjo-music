@@ -58,7 +58,8 @@ code was copied; all implementation is original.
   `timeupdate`; waveform peaks are computed once and cached per track.
 - Waveform/loudness analysis in a tiny Rust/WASM core with an identical JS
   fallback (measured comparison in RUST_ASSESSMENT.md).
-- Files over 60 MB skip waveform decode to bound memory; library capped
+- Files over 30 MB or longer than 15 minutes skip waveform decode to
+  bound memory; library capped
   at 2,000 tracks; all timers/RAF/audio nodes torn down on page hide —
   no zombie workers, timers, or audio nodes.
 - English locale forced (`lang=en dir=ltr`, `en-US` formatting, digit

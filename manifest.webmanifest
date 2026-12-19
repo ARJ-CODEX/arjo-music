@@ -1,7 +1,7 @@
 {
   "name": "ARJO Music",
   "short_name": "ARJO Music",
-  "description": "ARJO Music for Android by A.R.J: a polished offline player for your own audio files.",
+  "description": "ARJO Music for Android and Linux by A.R.J: a polished offline player for your own audio files.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "index.html",

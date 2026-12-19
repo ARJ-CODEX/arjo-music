@@ -5,16 +5,18 @@
     "asar": true,
     "deb": {
       "depends": [
-        "libgtk-3-0",
+        "libgtk-3-0 | libgtk-3-0t64",
         "libnotify4",
         "libnss3",
         "libxss1",
         "libxtst6",
         "xdg-utils",
-        "libatspi2.0-0",
+        "libatspi2.0-0 | libatspi2.0-0t64",
         "libdrm2",
         "libgbm1",
-        "libasound2"
+        "libasound2 | libasound2t64",
+        "libxkbcommon0",
+        "libxcb-dri3-0"
       ]
     },
     "directories": {
@@ -76,7 +78,7 @@
   "description": "ARJO Music for Android and Linux: a polished offline player for your own audio files, by A.R.J.",
   "desktopName": "ARJO Music",
   "devDependencies": {
-    "electron": "^35.0.0",
+    "electron": "^45.8.2",
     "electron-builder": "^26.0.0"
   },
   "homepage": "https://github.com/ARJ-CODEX",
@@ -90,9 +92,10 @@
   },
   "scripts": {
     "dist:linux": "electron-builder --linux AppImage deb --x64",
+    "release:assemble": "node tools/assemble-release.mjs",
     "smoke": "node tests/browser-check.mjs",
     "start": "electron .",
-    "test": "node --test tests/arjo-music.test.mjs tests/back-law.test.mjs tests/permanent-tests.test.mjs tests/linux.test.mjs tests/fixes-102.test.mjs tests/fixes-103.test.mjs"
+    "test": "node --test tests/arjo-music.test.mjs tests/back-law.test.mjs tests/permanent-tests.test.mjs tests/linux.test.mjs tests/fixes-102.test.mjs tests/fixes-103.test.mjs tests/qwen-pingpong.test.mjs tests/qwen-c1c6.test.mjs tests/qwen-minors.test.mjs tests/qwen-recheck8.test.mjs tests/qwen-recheck9.test.mjs tests/qwen-recheck10.test.mjs tests/qwen-recheck11.test.mjs"
   },
-  "version": "1.0.3"
+  "version": "1.0.4"
 }

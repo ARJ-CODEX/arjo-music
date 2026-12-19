@@ -58,9 +58,9 @@
   function fmtBytes(n) {
     n = Number(n); if (!isFinite(n)) n = 0;
     n = Math.max(0, n);
-    if (n < 1024) return n + " B";
+    if (n < 1023.5) return Math.round(n) + " B";
     var u = ["KB", "MB", "GB"], v = n;
-    for (var i = 0; i < u.length; i++) { v /= 1024; if (v < 1024 || i === u.length - 1) return v.toFixed(v >= 100 ? 0 : 1) + " " + u[i]; }
+    for (var i = 0; i < u.length; i++) { v /= 1024; if (v < 1023.5 || i === u.length - 1) return v.toFixed(v >= 100 ? 0 : 1) + " " + u[i]; }
     return n + " B";
   }
   function fmtNum(n) { return new Intl.NumberFormat("en-US").format(Number(n) || 0); }
@@ -87,11 +87,15 @@
 
   var ID3_GENRES = ("Blues|Classic Rock|Country|Dance|Disco|Funk|Grunge|Hip-Hop|Jazz|Metal|New Age|Oldies|Other|Pop|R&B|Rap|Reggae|Rock|Techno|Industrial|Alternative|Ska|Death Metal|Pranks|Soundtrack|Euro-Techno|Ambient|Trip-Hop|Vocal|Jazz+Funk|Fusion|Trance|Classical|Instrumental|Acid|House|Game|Sound Clip|Gospel|Noise|AlternRock|Bass|Soul|Punk|Space|Meditative|Instrumental Pop|Instrumental Rock|Ethnic|Gothic|Darkwave|Techno-Industrial|Electronic|Pop-Folk|Eurodance|Dream|Southern Rock|Comedy|Cult|Gangsta|Top 40|Christian Rap|Pop/Funk|Jungle|Native American|Cabaret|New Wave|Psychadelic|Rave|Showtunes|Trailer|Lo-Fi|Tribal|Acid Punk|Acid Jazz|Polka|Retro|Musical|Rock & Roll|Hard Rock|Folk|Folk-Rock|National Folk|Swing|Fast Fusion|Bebob|Latin|Revival|Celtic|Bluegrass|Avantgarde|Gothic Rock|Progressive Rock|Psychedelic Rock|Symphonic Rock|Slow Rock|Big Band|Chorus|Easy Listening|Acoustic|Humour|Speech|Chanson|Opera|Chamber Music|Sonata|Symphony|Booty Bass|Primus|Porn Groove|Satire|Slow Jam|Club|Tango|Samba|Folklore|Ballad|Power Ballad|Rhythmic Soul|Freestyle|Duet|Punk Rock|Drum Solo|Acapella|Euro-House|Dance Hall").split("|");
   function cleanGenre(text) {
-    var m = text.match(/^\((\d+)\)\s*(.*)$/);
-    if (!m) return text === "(RX)" || text === "(CR)" ? "" : text;
-    if (m[2]) return str(m[2]);
-    var idx = Number(m[1]);
-    return idx < ID3_GENRES.length ? ID3_GENRES[idx] : "";
+    var codes = [], rest = String(text || "");
+    var m;
+    while ((m = rest.match(/^\((\d+)\)\s*/))) {
+      var idx = Number(m[1]);
+      if (idx < ID3_GENRES.length) codes.push(ID3_GENRES[idx]);
+      rest = rest.slice(m[0].length);
+    }
+    if (rest && rest !== "(RX)" && rest !== "(CR)") codes.push(str(rest));
+    return str(codes.filter(Boolean).join(", "));
   }
   function decodeId3Text(p) {
     if (!p.length) return "";
@@ -152,11 +156,38 @@
           : ver >= 4
             ? ((at(pos + 4) & 0x7f) << 21) | ((at(pos + 5) & 0x7f) << 14) | ((at(pos + 6) & 0x7f) << 7) | (at(pos + 7) & 0x7f)
             : (at(pos + 4) << 24) | (at(pos + 5) << 16) | (at(pos + 6) << 8) | at(pos + 7);
-        if (fsize <= 0 || fsize > 1024 * 1024 || pos + headLen + fsize > end) break;
-        if (want[id] && !out[want[id]]) {
-          var text = decodeId3Text(tag.subarray(pos + headLen - 10, pos + headLen - 10 + fsize));
-          if (want[id] === "genre") text = cleanGenre(text);
-          if (text) out[want[id]] = text;
+        if (fsize <= 0 || pos + headLen + fsize > end) break;
+        /* A large embedded cover (APIC) must not hide later text frames:
+           skip oversized frames instead of abandoning the whole tag. */
+        if (want[id] && !out[want[id]] && fsize <= 1024 * 1024) {
+          var payload = tag.subarray(pos + headLen - 10, pos + headLen - 10 + fsize);
+          if (ver >= 3) {
+            var flag2 = at(pos + 9);
+            var compressed = ver >= 4 ? (flag2 & 0x08) : (flag2 & 0x80);
+            var encrypted = ver >= 4 ? (flag2 & 0x04) : (flag2 & 0x40);
+            var grouped = ver >= 4 ? (flag2 & 0x40) : (flag2 & 0x20);
+            if (!compressed && !encrypted) {
+              if (grouped && payload.length > 1) payload = payload.subarray(1);
+              if (ver >= 4 && (flag2 & 0x01) && payload.length > 4) {
+                payload = payload.subarray(4); /* data length indicator */
+              }
+              if (ver >= 4 && (flag2 & 0x02)) { /* per-frame unsynchronisation */
+                var cleanF = new Uint8Array(payload.length), wF = 0;
+                for (var iF = 0; iF < payload.length; iF++) {
+                  cleanF[wF++] = payload[iF];
+                  if (payload[iF] === 0xFF && payload[iF + 1] === 0x00) iF++;
+                }
+                payload = cleanF.subarray(0, wF);
+              }
+              var text = decodeId3Text(payload);
+              if (want[id] === "genre") text = cleanGenre(text);
+              if (text) out[want[id]] = text;
+            }
+          } else {
+            var text2 = decodeId3Text(payload);
+            if (want[id] === "genre") text2 = cleanGenre(text2);
+            if (text2) out[want[id]] = text2;
+          }
         }
         pos += headLen + fsize;
       }
@@ -166,7 +197,7 @@
 
   function sanitizeTrack(t) {
     if (!t || typeof t !== "object" || Array.isArray(t)) return null;
-    var id = str(t.id, 80); if (!id || !/^[A-Za-z0-9._-]+$/.test(id)) return null;
+    var id = str(t.id, 80); if (!id || id === "." || id === ".." || !/^[A-Za-z0-9._-]+$/.test(id)) return null;
     return {
       id: id,
       title: str(t.title) || "Untitled track",
@@ -175,11 +206,16 @@
       fileName: str(t.fileName), mime: str(t.mime, 80),
       size: clamp(t.size, 0, 4e9), duration: clamp(t.duration, 0, 86400),
       favorite: t.favorite === true,
-      lyrics: typeof t.lyrics === "string" ? t.lyrics.replace(/\u0000/g, "").slice(0, MAX_LYRICS) : "",
+      lyrics: typeof t.lyrics === "string" ? (function (v) {
+        v = v.replace(/\u0000/g, "").slice(0, MAX_LYRICS);
+        var last = v.charCodeAt(v.length - 1);
+        return (last >= 0xD800 && last <= 0xDBFF) ? v.slice(0, -1) : v;
+      })(t.lyrics) : "",
       playCount: Math.floor(clamp(t.playCount, 0, 1e9)),
       lastPlayedAt: clamp(t.lastPlayedAt, 0, 9e15),
       addedAt: clamp(t.addedAt, 0, 9e15),
-      loudnessDb: (typeof t.loudnessDb === "number" && isFinite(t.loudnessDb)) ? clamp(t.loudnessDb, -80, 6) : null
+      loudnessDb: (typeof t.loudnessDb === "number" && isFinite(t.loudnessDb)) ? clamp(t.loudnessDb, -120, 6) : null,
+      fingerprint: str(t.fingerprint, 512)
     };
   }
   function sanitizePlaylist(p, validIds) {
@@ -195,10 +231,12 @@
   }
   function sanitizeSettings(s) {
     s = (s && typeof s === "object" && !Array.isArray(s)) ? s : {};
-    var eq = (Array.isArray(s.eq) ? s.eq : []).slice(0, 5).map(function (v) { return clamp(v, -12, 12); });
+    var eq = (Array.isArray(s.eq) ? s.eq : []).slice(0, 5).map(function (v) {
+      return (typeof v === "number" && isFinite(v)) ? clamp(v, -12, 12) : 0;
+    });
     while (eq.length < 5) eq.push(0);
     return {
-      volume: clamp(s.volume == null ? 0.9 : s.volume, 0, 1),
+      volume: (typeof s.volume === "number" && isFinite(s.volume)) ? clamp(s.volume, 0, 1) : 0.9,
       speed: SPEEDS.indexOf(Number(s.speed)) >= 0 ? Number(s.speed) : 1,
       shuffle: s.shuffle === true,
       repeat: ["off", "all", "one"].indexOf(s.repeat) >= 0 ? s.repeat : "off",
@@ -207,7 +245,8 @@
       visualizer: s.visualizer !== false,
       reducedMotion: s.reducedMotion === true,
       sort: ["added", "title", "artist", "duration", "plays", "recent"].indexOf(s.sort) >= 0 ? s.sort : "added",
-      sleepMinutes: clamp(s.sleepMinutes, 0, 480)
+      sleepMinutes: (typeof s.sleepMinutes === "number" && isFinite(s.sleepMinutes)) ? clamp(s.sleepMinutes, 0, 60) : 0,
+      sleepEndsAt: (typeof s.sleepEndsAt === "number" && isFinite(s.sleepEndsAt)) ? clamp(s.sleepEndsAt, 0, 9e15) : 0
     };
   }
   /* Hostile-safe backup import: whitelisted fields only, caps, no proto keys. */
@@ -245,8 +284,9 @@
     q = normalizeDigits(str(q, 120)).toLowerCase(); if (!q) return tracks.slice();
     return tracks.filter(function (t) {
       if (!t) return false;
-      var hay = [t.title, t.artist, t.album, t.genre].map(function (x) { return x || ""; }).join(" ");
-      return normalizeDigits(hay).toLowerCase().indexOf(q) >= 0;
+      var hay = [t.title, t.artist, t.album, t.genre, t.fileName].map(function (x) { return x || ""; }).join(" ");
+      var h = normalizeDigits(hay).toLowerCase();
+      return q.split(/\s+/).every(function (tok) { return h.indexOf(tok) >= 0; });
     });
   }
   function sortTracks(tracks, mode) {
@@ -282,7 +322,7 @@
     if (!isFinite(pos) || pos < 0) pos = 0;
     if (pos >= len) pos = len - 1;
     dir = dir < 0 ? -1 : 1;
-    if (repeat === "one" && !manual && dir > 0) return pos;
+    if (repeat === "one" && dir > 0 && (!manual || len === 1)) return pos;
     var n = pos + dir;
     if (n >= len) return repeat === "all" ? 0 : -1;
     if (n < 0) return repeat === "all" ? len - 1 : 0;
@@ -296,17 +336,55 @@
     return q;
   }
   function dedupeKey(t) {
-    /* Size included: distinct recordings (live/remaster) with the same
-       title/artist/duration must not be rejected as duplicates, and an
-       unknown (0) duration must never collide on its own. */
+    /* Immutable import fingerprint wins: editing title/artist or a
+       duration correction must not let the same file import twice, and
+       distinct recordings with identical metadata stay distinct. */
+    if (t && typeof t.fingerprint === "string" && t.fingerprint) return "fp|" + t.fingerprint;
     return (str(t.title).toLowerCase() + "|" + str(t.artist).toLowerCase() + "|" +
       Math.round(Number(t.duration) || 0) + "|" + Math.round(Number(t.size) || 0));
+  }
+  function fingerprintSamples(samples, size) {
+    /* FNV-1a over head/middle/tail samples with offsets mixed in, so
+       recordings sharing only a head (or only a tail) stay distinct. */
+    var h = 0x811c9dc5;
+    (Array.isArray(samples) ? samples : []).forEach(function (s) {
+      var off = Math.max(0, Math.floor(Number(s && s.offset) || 0));
+      for (var k = 0; k < 6; k++) { h ^= (off >> (k * 8)) & 0xff; h = Math.imul(h, 0x01000193) >>> 0; }
+      var b = (s && s.bytes) || [];
+      for (var i = 0; i < b.length; i++) { h ^= b[i]; h = Math.imul(h, 0x01000193) >>> 0; }
+      h ^= 0xff; h = Math.imul(h, 0x01000193) >>> 0;
+    });
+    return Math.round(Number(size) || 0) + "-" + h.toString(36) + "-s" +
+      (Array.isArray(samples) ? samples.length : 0);
+  }
+  function utf8ByteLength(text, cap) {
+    /* UTF-8 byte count with early exit past cap (export memory guard:
+       40M UTF-16 chars can be ~120 MB of UTF-8 on the Android bridge). */
+    var s = String(text == null ? "" : text), limit = (cap === undefined || cap === null || !isFinite(Number(cap))) ? Infinity : Math.max(0, Number(cap)), n = 0;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c < 0x80) n += 1;
+      else if (c < 0x800) n += 2;
+      else if (c >= 0xD800 && c <= 0xDBFF && i + 1 < s.length &&
+               s.charCodeAt(i + 1) >= 0xDC00 && s.charCodeAt(i + 1) <= 0xDFFF) { n += 4; i++; }
+      else n += 3;
+      if (n > limit) return n;
+    }
+    return n;
+  }
+  function fingerprintBytes(bytes, size) {
+    /* FNV-1a over the file head + size: cheap, stable across metadata
+       edits, and different for different recordings. */
+    var h = 0x811c9dc5, b = bytes || [];
+    for (var i = 0; i < b.length; i++) { h ^= b[i]; h = Math.imul(h, 0x01000193) >>> 0; }
+    return Math.round(Number(size) || 0) + "-" + h.toString(36) + "-" + b.length;
   }
   function statsSummary(tracks, stats) {
     var totalDur = 0, favs = 0, plays = 0;
     (Array.isArray(tracks) ? tracks : []).forEach(function (t) { if (!t) return; totalDur += Number(t.duration) || 0; if (t.favorite) favs++; plays += Number(t.playCount) || 0; });
     return { trackCount: (Array.isArray(tracks) ? tracks : []).filter(Boolean).length, totalDuration: totalDur, favorites: favs,
-      totalPlays: plays, listeningSeconds: (stats && stats.totalPlaySeconds) || 0,
+      totalPlays: Math.max(plays, Math.floor(clamp(stats && stats.totalPlays, 0, 1e9))),
+      listeningSeconds: (stats && stats.totalPlaySeconds) || 0,
       top: sortTracks((Array.isArray(tracks) ? tracks : []).filter(function (t) { return t && t.playCount > 0; }), "plays").slice(0, 5) };
   }
 
@@ -317,7 +395,8 @@
       /* str() strips CR/LF, so metadata can never inject extra M3U lines. */
       lines.push("#EXTINF:" + Math.round(clamp(t.duration, 0, 86400)) + "," +
         str(t.artist) + " - " + str(t.title));
-      var file = str(String(t.fileName || "").split(/[\\/]/).pop()) || (str(t.title) + ".mp3");
+      var file = str(String(t.fileName || "").split(/[\\/]/).pop());
+      if (!file || file === "." || file === "..") file = (str(t.title).replace(/[\\/]+/g, "-") || "track") + ".mp3";
       if (file.charAt(0) === "#") file = "./" + file;
       lines.push(file);
     });
@@ -328,12 +407,14 @@
     String(text || "").slice(0, 2e6).split(/\r?\n/).slice(0, 10000).forEach(function (line) {
       line = line.trim(); if (!line) return;
       if (line.indexOf("#EXTINF:") === 0) {
-        var m = line.match(/^#EXTINF:(-?\d+),(.*)$/);
+        var m = line.match(/^#EXTINF:(-?\d+(?:\.\d+)?),(.*)$/);
         pending = { duration: m ? clamp(m[1], 0, 86400) : 0, label: m ? str(m[2]) : "" };
       } else if (line[0] !== "#") {
         var meta = parseFilename(line.split(/[\\/]/).pop());
-        entries.push({ fileName: str(line.split(/[\\/]/).pop()), title: pending && pending.label ? parseFilename(pending.label + ".mp3").title : meta.title,
-          artist: pending && pending.label ? parseFilename(pending.label + ".mp3").artist : meta.artist,
+        var labelMeta = pending && pending.label ? parseFilename(pending.label + ".mp3") : null;
+        entries.push({ fileName: str(line.split(/[\\/]/).pop()), title: labelMeta ? labelMeta.title : meta.title,
+          artist: labelMeta ? (labelMeta.artist === "Unknown artist" ? "" : labelMeta.artist)
+                            : (meta.artist === "Unknown artist" ? "" : meta.artist),
           duration: pending ? pending.duration : 0 });
         pending = null;
       }
@@ -352,25 +433,44 @@
       }).filter(function (e) { return e.title || e.fileName; }) };
   }
   function matchEntries(entries, tracks) {
-    /* Score matches: title+artist beats filename (duplicate names like
-       01.mp3 are common), duration breaks ties. Repeats count as missing
-       so the import report never under-reports. */
+    /* Qualifying identity is required: title+artist, exact filename, or
+       title+duration. Artist or duration alone never matches a wrong
+       track; they only rank qualifying candidates. Unresolved ties are
+       reported missing instead of silently picking a recording. */
     var list = (Array.isArray(tracks) ? tracks : []).filter(Boolean);
+    var byTitleArtist = nullMap(), byFile = nullMap(), byTitle = nullMap();
+    var norm = function (v) { return str(v).toLowerCase(); };
+    list.forEach(function (t) {
+      var ta = norm(t.title) + "|" + norm(t.artist);
+      (byTitleArtist[ta] = byTitleArtist[ta] || []).push(t);
+      if (t.fileName) (byFile[norm(t.fileName)] = byFile[norm(t.fileName)] || []).push(t);
+      (byTitle[norm(t.title)] = byTitle[norm(t.title)] || []).push(t);
+    });
     var ids = [], seenIds = nullMap(), missing = 0;
     (Array.isArray(entries) ? entries : []).forEach(function (e) {
       if (!e) return;
-      var best = null, bestScore = 0, tied = false;
-      list.forEach(function (t) {
-        var score = 0;
-        if (e.title && t.title && e.title.toLowerCase() === t.title.toLowerCase()) score += 4;
-        if (e.artist && t.artist && e.artist.toLowerCase() === t.artist.toLowerCase()) score += 2;
-        if (e.fileName && t.fileName && String(e.fileName).toLowerCase() === t.fileName.toLowerCase()) score += 1;
-        if (e.duration && t.duration && Math.abs(e.duration - t.duration) <= 2) score += 1;
+      var cand = nullMap(), candidates = [];
+      var add = function (arr) {
+        (arr || []).forEach(function (t) {
+          if (!cand[t.id]) { cand[t.id] = 1; candidates.push(t); }
+        });
+      };
+      if (e.title && e.artist) add(byTitleArtist[norm(e.title) + "|" + norm(e.artist)]);
+      if (e.fileName) add(byFile[norm(e.fileName)]);
+      if (e.title && e.duration) add(byTitle[norm(e.title)]);
+      var best = null, bestScore = -1, tied = false;
+      candidates.forEach(function (t) {
+        var titleEq = e.title && norm(e.title) === norm(t.title);
+        var artistEq = e.artist && norm(e.artist) === norm(t.artist);
+        var fileEq = e.fileName && norm(e.fileName) === norm(t.fileName);
+        var durEq = e.duration && t.duration && Math.abs(e.duration - t.duration) <= 2;
+        if (!((titleEq && artistEq) || fileEq || (titleEq && durEq))) return;
+        var score = (titleEq ? 4 : 0) + (artistEq ? 2 : 0) + (fileEq ? 3 : 0) + (durEq ? 1 : 0);
         if (score > bestScore) { bestScore = score; best = t; tied = false; }
-        else if (score === bestScore && score > 0) tied = true;
+        else if (score === bestScore) tied = true;
       });
-      if (best && bestScore >= 1 && !(tied && bestScore < 6) && !seenIds[best.id]) { seenIds[best.id] = 1; ids.push(best.id); }
-      else missing++;
+      if (best && !tied && !seenIds[best.id]) { seenIds[best.id] = 1; ids.push(best.id); }
+      else if (!(best && !tied && seenIds[best.id])) missing++; /* duplicate entry, not missing */
     });
     return { ids: ids, missing: missing };
   }
@@ -439,7 +539,16 @@
       while (pos + 8 <= b.length && chunks++ < 64) {
         var id = tag(pos), size = u32(pos + 4);
         if (id === "fmt " && size >= 16 && pos + 8 + 16 <= b.length) {
-          byteRate = u32(pos + 8 + 8);
+          var channels = b[pos + 10] | (b[pos + 11] << 8);
+          var sampleRate = u32(pos + 12);
+          var blockAlign = b[pos + 20] | (b[pos + 21] << 8);
+          var bits = b[pos + 22] | (b[pos + 23] << 8);
+          byteRate = u32(pos + 16);
+          /* Hostile byteRate must not falsify duration: it has to agree
+             with sampleRate * blockAlign (and channels/bits). */
+          if (!channels || channels > 64 || !sampleRate || sampleRate > 768000 ||
+              !blockAlign || byteRate !== sampleRate * blockAlign ||
+              (bits && blockAlign !== channels * Math.ceil(bits / 8))) return 0;
         } else if (id === "data") {
           if (!byteRate) return 0;
           var avail = Math.max(0, (Number(fileSize) || b.length) - (pos + 8));
@@ -460,7 +569,8 @@
     sanitizeTrack: sanitizeTrack, sanitizePlaylist: sanitizePlaylist, sanitizeSettings: sanitizeSettings,
     sanitizeBackup: sanitizeBackup, makeBackup: makeBackup, searchTracks: searchTracks,
     sortTracks: sortTracks, shuffledOrder: shuffledOrder, nextPosition: nextPosition,
-    queueInsert: queueInsert, dedupeKey: dedupeKey, statsSummary: statsSummary,
+    queueInsert: queueInsert, dedupeKey: dedupeKey, fingerprintBytes: fingerprintBytes,
+    fingerprintSamples: fingerprintSamples, utf8ByteLength: utf8ByteLength, statsSummary: statsSummary,
     toM3u: toM3u, parseM3u: parseM3u, playlistJson: playlistJson, parsePlaylistJson: parsePlaylistJson,
     matchEntries: matchEntries, peaksJS: peaksJS, loudnessJS: loudnessJS,
     encodeWav: encodeWav, testToneSamples: testToneSamples, sleepRemainingMs: sleepRemainingMs,

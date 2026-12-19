@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
   root.ArjoMusicGuide = [
-    { title: "Download", body: ["Current version: 1.0.3 (2026-12-19)", "Official downloads: GitHub Releases: https://github.com/ARJ-CODEX/arjo-music/releases (tag v1.0.3)", "Version 1.0.3 is a native Android and Linux release by A.R.J. Download ARJO-Music-1.0.3-android.apk for Android (signed with the A.R.J Android release key), or ARJO-Music-1.0.3-linux-x86_64.AppImage / ARJO-Music-1.0.3-linux-amd64.deb for Linux (unsigned) from the official GitHub Releases page above. There is no Web/PWA release.", "Verify before installing", "Download only from the official GitHub Releases page above. Verify the SHA-256 checksum of every downloaded asset against SHA256SUMS published with this release before installing; checksum verification does not replace code signing. No Pro checkout, sponsor link, crypto gateway, or wallet address is configured in this release, and no payment is taken in the app. The free version is complete. See CHANGELOG.md for version history and update notes. Back up or export your data before updating when the app provides an export option."] },
+    { title: "Download", body: ["Current version: 1.0.4 (2026-12-19)", "Official downloads: GitHub Releases: https://github.com/ARJ-CODEX/arjo-music/releases (tag v1.0.4)", "Version 1.0.4 is a native Android and Linux release by A.R.J. Download ARJO-Music-1.0.4-android.apk for Android (signed with the A.R.J Android release key), or ARJO-Music-1.0.4-linux-x86_64.AppImage / ARJO-Music-1.0.4-linux-amd64.deb for Linux (unsigned) from the official GitHub Releases page above. There is no Web/PWA release.", "Verify before installing", "Download only from the official GitHub Releases page above. Verify the SHA-256 checksum of every downloaded asset against SHA256SUMS published with this release before installing; checksum verification does not replace code signing. No Pro checkout, sponsor link, crypto gateway, or wallet address is configured in this release, and no payment is taken in the app. The free version is complete. See CHANGELOG.md for version history and update notes. Back up or export your data before updating when the app provides an export option."] },
     { title: "Start in one minute", body: [
       "Tap Import music and choose audio files from this device. You can select many files at once. On Linux, a native open dialog lets you pick audio files from anywhere on your computer.",
       "Tap a track to play it. The mini player stays at the bottom while you browse; tap it to open the full Now Playing stage.",
@@ -21,10 +21,10 @@
     { title: "Equalizer and volume", body: [
       "Five bands (60 Hz, 230 Hz, 910 Hz, 3.6 kHz, 14 kHz) shape the sound in real time. Start from a preset such as Bass, Vocal or Rock, then fine-tune the sliders; moving a slider switches to a Custom setting.",
       "A gentle limiter protects your ears and speakers from harsh peaks when several bands are boosted.",
-      "Volume here works together with the phone's own volume buttons." ] },
+      "Volume here works together with your device's own volume buttons." ] },
     { title: "Playlists", body: [
       "Create a playlist, then add tracks from any track's ⋯ menu or from the playlist page. Play all starts the whole list; Shuffle play randomizes it.",
-      "Export a playlist as an ARJO Music JSON file (best for restoring here) or as M3U (readable by many other players); a native save dialog asks where to save the file. Import either format from More, Import playlist (a native open dialog on Linux); tracks are matched to your library by file name, then by title and artist, and anything missing is reported, never silently dropped.",
+      "Export a playlist as an ARJO Music JSON file (best for restoring here) or as M3U (readable by many other players); a native save dialog asks where to save the file. Import either format from More, Import playlist (a native open dialog on Linux); tracks are matched to your library by title and artist first, then by file name, and anything missing is reported, never silently dropped.",
       "Renaming or deleting a playlist never deletes the tracks themselves." ] },
     { title: "Lyrics and notes", body: [
       "Open Now Playing, tap Lyrics, paste or write the words, and save. Lyrics belong to the track and are included in backups.",
@@ -48,9 +48,9 @@
       "Reduced motion (More, Settings) calms the vinyl, background orbs and transitions; the system reduced-motion setting is honored automatically.",
       "All controls have clear labels, touch targets are large, and text stays readable at large system font sizes. The waveform seek bar also works with arrow keys." ] },
     { title: "Troubleshooting", body: [
-      "A file will not import: the format may be unsupported by this phone's audio engine (common formats such as MP3, M4A/AAC, OGG/Opus, WAV and FLAC usually work). The import report names every skipped file.",
+      "A file will not import: the format may be unsupported by this device's audio engine (common formats such as MP3, M4A/AAC, OGG/Opus, WAV and FLAC usually work). The import report names every skipped file.",
       "No sound: check the in-app volume, the phone volume, and that the equalizer bands are not all at minimum.",
-      "Waveform missing: files over 60 MB or longer than 30 minutes skip waveform analysis to save memory; the seek slider still works.",
+      "Waveform missing: files over 30 MB or longer than 15 minutes skip waveform analysis to save memory and show a flat seek bar; seeking still works.",
       "Library empty after reinstall: app storage was cleared. Re-import your files, then restore your backup to recover playlists and favorites." ] },
     { title: "Pro and sponsoring", body: [
       "ARJO Music's core player is complete and free. A Pro tier (native background playback with lock-screen controls, advanced library tools) and sponsor options are being prepared by A.R.J; see About and Pro in More.",

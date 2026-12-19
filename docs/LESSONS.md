@@ -31,7 +31,9 @@ Recorded for reuse in later A.R.J apps.
    only while playing + visible + on-stage; cancel RAF on pause/hide.
 8. **Import is a hostile-input boundary.** ID3 frames, backup JSON, and
    M3U paths are all bounds-checked, capped, and whitelisted; duplicates
-   detected by title+artist+duration; every skipped file is reported by
+   detected by an immutable import fingerprint (file name + head/middle/
+   tail sample hash + size; legacy head-only fingerprints still match), so metadata edits never re-import the same file; every skipped
+   file is reported by
    name instead of failing the batch.
 9. **Dex completeness, always.** Recursive class glob + compiled-vs-dex
    assertion in the build pipeline (see native-build crash lesson);
@@ -79,8 +81,8 @@ Recorded for reuse in later A.R.J apps.
     check (`state.tracks.get(id) === rec`). Same family: never lose data
     silently — surface localStorage/IndexedDB save failures in the toast.
 17. **Gate decode by duration, not just file size.** A small compressed file
-    can decode to hours of PCM; waveform analysis now skips files over 60 MB
-    *or* 30 minutes, caps decoded length, and downsamples to ~4M mono
+    can decode to hours of PCM; waveform analysis now skips files over 30 MB
+    *or* 15 minutes, caps decoded length, and downsamples to ~4M mono
     samples. Silence must report -120 dBFS in both Rust and JS (never
     `-Infinity`, which poisons badges and JSON).
 18. **History discipline for modal/drawer.** Pushing a history entry on open

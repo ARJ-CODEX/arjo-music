@@ -1,10 +1,10 @@
 # ARJO Music — User Guide
 
-**Current version:** 1.0.3 (2026-12-19) · **Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/arjo-music/releases) (tag `v1.0.3`)
+**Current version:** 1.0.4 (2026-12-19) · **Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/arjo-music/releases) (tag `v1.0.4`)
 
 ARJO Music for Android and Linux by A.R.J. This guide is also available inside the app (menu → User guide).
 
-Download `ARJO-Music-1.0.3-android.apk` for Android (signed with the A.R.J Android release key), or `ARJO-Music-1.0.3-linux-x86_64.AppImage` / `ARJO-Music-1.0.3-linux-amd64.deb` for Linux (unsigned) from the official GitHub Releases page above, and verify every asset against `SHA256SUMS` before installing. There is no Web/PWA release.
+Download `ARJO-Music-1.0.4-android.apk` for Android (signed with the A.R.J Android release key), or `ARJO-Music-1.0.4-linux-x86_64.AppImage` / `ARJO-Music-1.0.4-linux-amd64.deb` for Linux (unsigned) from the official GitHub Releases page above, and verify every asset against `SHA256SUMS` before installing. There is no Web/PWA release.
 
 ## Start in one minute
 
@@ -42,13 +42,13 @@ Five bands (60 Hz, 230 Hz, 910 Hz, 3.6 kHz, 14 kHz) shape the sound in real time
 
 A gentle limiter protects your ears and speakers from harsh peaks when several bands are boosted.
 
-Volume here works together with the phone's own volume buttons.
+Volume here works together with your device's own volume buttons.
 
 ## Playlists
 
 Create a playlist, then add tracks from any track's ⋯ menu or from the playlist page. Play all starts the whole list; Shuffle play randomizes it.
 
-Export a playlist as an ARJO Music JSON file (best for restoring here) or as M3U (readable by many other players); a native save dialog asks where to save the file. Import either format from More, Import playlist (a native open dialog on Linux); tracks are matched to your library by file name, then by title and artist, and anything missing is reported, never silently dropped.
+Export a playlist as an ARJO Music JSON file (best for restoring here) or as M3U (readable by many other players); a native save dialog asks where to save the file. Import either format from More, Import playlist (a native open dialog on Linux); tracks are matched to your library by title and artist first, then by file name, and anything missing is reported, never silently dropped.
 
 Renaming or deleting a playlist never deletes the tracks themselves.
 
@@ -96,11 +96,11 @@ All controls have clear labels, touch targets are large, and text stays readable
 
 ## Troubleshooting
 
-A file will not import: the format may be unsupported by this phone's audio engine (common formats such as MP3, M4A/AAC, OGG/Opus, WAV and FLAC usually work). The import report names every skipped file.
+A file will not import: the format may be unsupported by this device's audio engine (common formats such as MP3, M4A/AAC, OGG/Opus, WAV and FLAC usually work). The import report names every skipped file.
 
 No sound: check the in-app volume, the phone volume, and that the equalizer bands are not all at minimum.
 
-Waveform missing: files over 60 MB or longer than 30 minutes skip waveform analysis to save memory; the seek slider still works.
+Waveform missing: files over 30 MB or longer than 15 minutes skip waveform analysis to save memory and show a flat seek bar; seeking still works.
 
 Library empty after reinstall: app storage was cleared. Re-import your files, then restore your backup to recover playlists and favorites.
 
@@ -112,7 +112,7 @@ There is no fake checkout in the app: nothing can be bought until an official pa
 
 ---
 
-ARJO Music 1.0.3 · Android & Linux · by A.R.J · https://github.com/ARJ-CODEX · Proprietary A.R.J license.
+ARJO Music 1.0.4 · Android & Linux · by A.R.J · https://github.com/ARJ-CODEX · Proprietary A.R.J license.
 
 ## ARJO Music on Linux
 

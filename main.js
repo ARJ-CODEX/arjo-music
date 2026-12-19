@@ -16,10 +16,17 @@ const CLOSE_HOOK_TIMEOUT_MS = (() => {
 let win = null;
 let confirmedExit = false;
 let closePromptInFlight = false;
+let openDialogInFlight = false;
+let saveDialogInFlight = false;
 const MAX_SAVE_BYTES = 64 * 1024 * 1024;
 const AUDIO_EXTS = ['mp3','m4a','aac','ogg','opus','wav','flac','webm'];
 const OPEN_KINDS = {
-  audio: { title: 'Import music', multi: true, maxBytes: 1024*1024*1024, maxFiles: 2000, maxTotalBytes: 512*1024*1024,
+  audio: { title: 'Import music', multi: true, maxBytes: 1024*1024*1024, maxFiles: 2000,
+    /* B6: the whole batch is buffered in main, copied over IPC, then
+       copied into renderer Files; 512 MB could transiently exceed
+       1 GB RSS and OOM. 256 MB per batch keeps the peak bounded;
+       larger libraries import in a second batch. */
+    maxTotalBytes: 256*1024*1024,
     filters: [{ name: 'Audio files', extensions: AUDIO_EXTS }, { name: 'All files', extensions: ['*'] }] },
   backup: { title: 'Import ARJO Music backup', multi: false, maxBytes: 32*1024*1024, maxFiles: 1,
     filters: [{ name: 'ARJO Music backup (JSON)', extensions: ['json'] }] },
@@ -27,7 +34,7 @@ const OPEN_KINDS = {
     filters: [{ name: 'Playlist (JSON or M3U)', extensions: ['json','m3u','m3u8'] }] },
 };
 
-if (!app.requestSingleInstanceLock()) app.quit();
+if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 app.on('second-instance', () => {
   if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
 });
@@ -74,8 +81,16 @@ ipcMain.on('arj:stay', (event) => {
 ipcMain.handle('arj:open-files', async (event, payload) => {
   if (!isTrustedSender(event)) return { ok: false, error: 'untrusted sender' };
   const kind = payload && typeof payload.kind === 'string' ? payload.kind : '';
-  const spec = OPEN_KINDS[kind];
+  /* hasOwnProperty: '__proto__'/'constructor' must not resolve through
+     the prototype chain and bypass every cap below. */
+  const spec = Object.prototype.hasOwnProperty.call(OPEN_KINDS, kind) ? OPEN_KINDS[kind] : null;
   if (!spec) return { ok: false, error: 'invalid kind' };
+  if (openDialogInFlight) return { ok: false, busy: true, error: 'another file dialog is already open' };
+  openDialogInFlight = true;
+  try { return await openFilesWithDialog(spec); }
+  finally { openDialogInFlight = false; }
+});
+async function openFilesWithDialog(spec) {
   const result = await dialog.showOpenDialog(win, {
     title: spec.title,
     defaultPath: app.getPath('music'),
@@ -87,6 +102,10 @@ ipcMain.handle('arj:open-files', async (event, payload) => {
   }
   const paths = result.filePaths.slice(0, spec.maxFiles);
   const files = [];
+  if (result.filePaths.length > paths.length) {
+    files.push({ name: '+' + (result.filePaths.length - paths.length) + ' more files',
+      error: 'file limit reached; import the rest in a second batch' });
+  }
   let totalBytes = 0; /* total budget: per-file caps alone allow OOM */
   for (const filePath of paths) {
     try {
@@ -96,22 +115,38 @@ ipcMain.handle('arj:open-files', async (event, payload) => {
       if (spec.maxTotalBytes && totalBytes + st.size > spec.maxTotalBytes) {
         files.push({ name: path.basename(filePath), error: 'import size limit reached; import the rest in a second batch' }); continue;
       }
-      totalBytes += st.size;
       const data = await fs.promises.readFile(filePath);
       if (data.byteLength > spec.maxBytes) { files.push({ name: path.basename(filePath), error: 'file too large' }); continue; }
-      files.push({ name: path.basename(filePath), data: new Uint8Array(data) });
+      /* Re-check the total with the bytes actually read: a file that grew
+         between stat and read must not exceed the batch budget. */
+      if (spec.maxTotalBytes && totalBytes + data.byteLength > spec.maxTotalBytes) {
+        files.push({ name: path.basename(filePath), error: 'import size limit reached; import the rest in a second batch' }); continue;
+      }
+      totalBytes += data.byteLength;
+      files.push({ name: path.basename(filePath), data }); /* Buffer: no extra copy before IPC */
     } catch {
       files.push({ name: path.basename(filePath), error: 'could not read file' });
     }
   }
   return { ok: true, files };
-});
+}
 
 /* Real native save dialog for backup / playlist JSON / M3U exports. */
 ipcMain.handle('arj:save-file', async (event, payload) => {
   if (!isTrustedSender(event)) return { ok: false, error: 'untrusted sender' };
+  if (saveDialogInFlight) return { ok: false, busy: true, error: 'another save dialog is already open' };
+  saveDialogInFlight = true;
+  try { return await saveFileWithDialog(payload); }
+  finally { saveDialogInFlight = false; }
+});
+async function saveFileWithDialog(payload) {
   const rawName = payload && typeof payload.name === 'string' ? payload.name : '';
-  const name = path.basename(rawName).replace(/[^\p{L}\p{N}._\- ]+/gu, '_').slice(0, 120);
+  let name = path.basename(rawName).replace(/[^\p{L}\p{N}._\- ]+/gu, '_');
+  /* Truncate the stem, never the extension: a 120-char playlist name must
+     still export as .json/.m3u so it can be re-imported. */
+  const rawExt = name.toLowerCase().endsWith('.arjo-playlist.json')
+    ? '.arjo-playlist.json' : path.extname(name);
+  if (name.length > 120) name = name.slice(0, Math.max(1, 120 - rawExt.length)) + rawExt;
   const data = payload && payload.data;
   const bytes = data instanceof Uint8Array ? data
     : (data && data.type === 'Buffer' && Array.isArray(data.data) ? Uint8Array.from(data.data) : null);
@@ -120,13 +155,15 @@ ipcMain.handle('arj:save-file', async (event, payload) => {
     return { ok: false, error: 'file size out of range' };
   }
   const ext = path.extname(name).slice(1).toLowerCase();
+  /* Allowlist: the app only ever saves these; anything else is refused
+     instead of offering an arbitrary-extension write. */
+  if (!['json', 'm3u', 'm3u8', 'txt'].includes(ext)) return { ok: false, error: 'invalid file type' };
   const filters = ext === 'json' ? [{ name: 'ARJO Music JSON', extensions: ['json'] }]
     : (ext === 'm3u' || ext === 'm3u8') ? [{ name: 'M3U playlist', extensions: ['m3u', 'm3u8'] }]
-    : ext === 'txt' ? [{ name: 'Text', extensions: ['txt'] }]
-    : [{ name: 'All files', extensions: ['*'] }];
+    : [{ name: 'Text', extensions: ['txt'] }];
   const result = await dialog.showSaveDialog(win, {
     title: 'Save from ARJO Music',
-    defaultPath: path.join(app.getPath('downloads'), name),
+    defaultPath: path.join((() => { try { return app.getPath('downloads'); } catch { try { return app.getPath('home'); } catch { return '.'; } } })(), name),
     filters,
   });
   if (result.canceled || !result.filePath) return { ok: false, canceled: true };
@@ -142,6 +179,10 @@ ipcMain.handle('arj:save-file', async (event, payload) => {
       await handle.writeFile(bytes);
       await handle.sync();
     } finally { await handle.close(); }
+    try {
+      const existing = await fs.promises.stat(result.filePath);
+      await fs.promises.chmod(tmp, existing.mode & 0o7777);
+    } catch { /* new file: default mode is fine */ }
     await fs.promises.rename(tmp, result.filePath);
     try { const dh = await fs.promises.open(dir, 'r'); await dh.sync(); await dh.close(); } catch { /* dir fsync is best effort */ }
     return { ok: true, name: path.basename(result.filePath) };
@@ -149,7 +190,7 @@ ipcMain.handle('arj:save-file', async (event, payload) => {
     try { await fs.promises.unlink(tmp); } catch { /* already gone */ }
     return { ok: false, error: 'could not write file' };
   }
-});
+}
 
 function create() {
   win = new BrowserWindow({
@@ -162,6 +203,22 @@ function create() {
     },
   });
   win.removeMenu();
+  /* The app needs no web permissions; deny every request by default. */
+  try {
+    const ses = win.webContents.session;
+    if (ses && ses.setPermissionRequestHandler) {
+      ses.setPermissionRequestHandler((wc, permission, callback) => callback(false));
+    }
+    if (ses && ses.setPermissionCheckHandler) ses.setPermissionCheckHandler(() => false);
+  } catch { /* older Electron: defaults remain */ }
+  let crashReloads = 0;
+  win.webContents.on('did-finish-load', () => { crashReloads = 0; });
+  win.webContents.on('render-process-gone', (e, details) => {
+    closePromptInFlight = false;
+    if (confirmedExit || !win || win.isDestroyed()) return;
+    if (details && details.reason === 'clean-exit') return;
+    if (crashReloads < 3) { crashReloads++; win.webContents.reload(); }
+  });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };
@@ -178,7 +235,6 @@ function create() {
   /* A crashed renderer can never answer the Stay/Exit prompt; clear the
      one-prompt guard so the next close click can retry (N2). */
   const resetClosePrompt = () => { closePromptInFlight = false; };
-  win.webContents.on('render-process-gone', resetClosePrompt);
   win.webContents.on('crashed', resetClosePrompt);
   win.webContents.on('will-prevent-unload', (e) => {
     if (confirmedExit) e.preventDefault(); /* allow the confirmed exit (B1) */
@@ -213,6 +269,13 @@ function create() {
           title: 'Exit ARJO Music?', message: 'Exit ARJO Music, or stay?',
         }).then(({ response }) => {
           closePromptInFlight = false;
+          if (response !== 1 && win && !win.isDestroyed()) {
+            /* If the renderer recovered and also showed its prompt,
+               dismiss it so the two prompts cannot disagree. */
+            win.webContents.executeJavaScript(
+              'window.__arjDismissDialog && window.__arjDismissDialog()'
+            ).catch(() => {});
+          }
           if (response === 1) {
             confirmedExit = true;
             if (win && !win.isDestroyed()) win.destroy(); else app.quit();

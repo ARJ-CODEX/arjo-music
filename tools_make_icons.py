@@ -107,16 +107,30 @@ def main():
     for s in (512, 192):
         icon.resize((s, s), Image.LANCZOS).save(ROOT / f"icon-{s}.png")
     icon.resize((180, 180), Image.LANCZOS).save(ROOT / "apple-touch-icon.png")
-    # Maskable: same art (already safe-zone inset) on glossy black full bleed.
+    # Maskable: artwork must fit the 66/108 safe circle (<=313 px wide
+    # on a 512 canvas; permanent-tests enforces this). The framed art
+    # spans ~83% of the icon canvas, so scale the icon to 372 px and
+    # centre it on opaque glossy black full bleed (~310 px artwork).
     maskable = Image.new("RGBA", (512, 512), BLACK)
-    inner = icon.resize((512, 512), Image.LANCZOS)
-    maskable.paste(inner, (0, 0), inner)
+    inner = icon.resize((372, 372), Image.LANCZOS)
+    maskable.alpha_composite(inner, ((512 - 372) // 2, (512 - 372) // 2))
     maskable.save(ROOT / "icon-maskable-512.png")
     icon.resize((48, 48), Image.LANCZOS).save(ROOT / "favicon.ico", format="ICO",
                                                 sizes=[(16, 16), (32, 32), (48, 48)])
-    launcher = ROOT / "android/res/mipmap-xxxhdpi/ic_launcher.png"
-    launcher.parent.mkdir(parents=True, exist_ok=True)
-    icon.resize((192, 192), Image.LANCZOS).save(launcher)
+    # Android launcher + round launcher at every density. Artwork is
+    # inset to ~75% of the canvas (transparent padding) so circle /
+    # squircle launcher masks never crop the frame.
+    for density, px in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96),
+                        ("xxhdpi", 144), ("xxxhdpi", 192)):
+        folder = ROOT / f"android/res/mipmap-{density}"
+        folder.mkdir(parents=True, exist_ok=True)
+        # Icon canvas already carries a 92/1024 inset, so scale by
+        # 0.90 for the artwork itself to span ~75% of the canvas.
+        art = icon.resize((round(px * 0.90), round(px * 0.90)), Image.LANCZOS)
+        for name in ("ic_launcher.png", "ic_launcher_round.png"):
+            canvas = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+            canvas.alpha_composite(art, ((px - art.width) // 2, (px - art.height) // 2))
+            canvas.save(folder / name)
     # SVG twin (flat shapes, same palette).
     (ROOT / "icon.svg").write_text(SVG)
     # Contact sheet: masks x sizes on dark backdrop.
@@ -137,6 +151,23 @@ def main():
     print(f"white-ish sampled px={white} corner alpha={corners} bbox={bbox}")
     assert white == 0 and all(a == 0 for a in corners)
     assert bbox[0] >= 80 and bbox[1] >= 80 and bbox[2] <= 944 and bbox[3] <= 944, bbox
+    # Maskable safe-circle + launcher density verification.
+    mp = maskable.load(); bg = mp[0, 0]
+    xs = [x for y in range(512) for x in range(512)
+          if sum(abs(mp[x, y][i] - bg[i]) for i in range(3)) > 24]
+    ys = [y for y in range(512) for x in range(512)
+          if sum(abs(mp[x, y][i] - bg[i]) for i in range(3)) > 24]
+    safe = round(512 * 66 / 108)
+    assert max(xs) - min(xs) + 1 <= safe + 2, (min(xs), max(xs), safe)
+    assert max(ys) - min(ys) + 1 <= safe + 2, (min(ys), max(ys), safe)
+    for density, px in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96),
+                        ("xxhdpi", 144), ("xxxhdpi", 192)):
+        for name in ("ic_launcher.png", "ic_launcher_round.png"):
+            im = Image.open(ROOT / f"android/res/mipmap-{density}" / name)
+            assert im.size == (px, px), (density, name, im.size)
+            alpha = im.convert("RGBA").getchannel("A")
+            bb = alpha.point(lambda a: 255 if a > 8 else 0).getbbox()
+            assert bb and bb[2] - bb[0] <= round(px * 0.78), (density, name, bb)
     print("icon OK")
 
 SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">

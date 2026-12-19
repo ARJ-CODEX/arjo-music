@@ -4,11 +4,21 @@
    screenshots (mobile + desktop). */
 import { createRequire } from "node:module";
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import assert from "node:assert/strict";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-const require = createRequire("/home/hatch/workspace/app-audit/tools/package.json");
-const { chromium } = require("playwright-core");
-const Core = require("/home/hatch/workspace/arjo-music/core.js");
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const shotDir = fs.mkdtempSync(path.join(os.tmpdir(), "arjo-music-smoke-"));
+let chromium;
+try {
+  ({ chromium } = createRequire(import.meta.url)("playwright-core"));
+} catch {
+  const tools = path.join(root, "..", "app-audit", "tools", "package.json");
+  ({ chromium } = createRequire(tools)("playwright-core"));
+}
+const Core = createRequire(import.meta.url)(path.join(root, "core.js"));
 const exeDir = fs.readdirSync(process.env.HOME + "/.cache/ms-playwright")
   .filter((d) => d.startsWith("chromium_headless_shell")).sort().pop();
 const browser = await chromium.launch({
@@ -22,7 +32,7 @@ try {
   const page = await ctx.newPage();
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   page.on("pageerror", (e) => errors.push("PAGEERROR " + String(e)));
-  await page.goto("file:///home/hatch/workspace/arjo-music/index.html", { waitUntil: "load" });
+  await page.goto(pathToFileURL(path.join(root, "index.html")).href, { waitUntil: "load" });
   await page.waitForTimeout(700);
   assert.match(await page.textContent("body"), /ARJO Music/);
   assert.match(await page.textContent("#trackList"), /Your stage is empty/);
@@ -31,7 +41,7 @@ try {
   await page.click("#menuBtn");
   await page.waitForTimeout(450);
   assert.equal(await page.getAttribute("#drawer", "aria-hidden"), "false");
-  await page.screenshot({ path: "/home/hatch/workspace/arjo-music/screenshots/drawer-mobile.png" });
+  await page.screenshot({ path: path.join(shotDir, "drawer-mobile.png") });
   await page.click("#drawerClose");
   await page.waitForTimeout(450);
 
@@ -43,7 +53,70 @@ try {
   await page.waitForFunction(() => document.querySelectorAll("#trackList .track").length === 2, null, { timeout: 15000 });
   assert.match(await page.textContent("#trackList"), /Midnight Drive/);
   assert.match(await page.textContent("#trackList"), /Golden Hour/);
-  await page.screenshot({ path: "/home/hatch/workspace/arjo-music/screenshots/library-mobile.png" });
+  await page.screenshot({ path: path.join(shotDir, "library-mobile.png") });
+
+  // B1 regression: track-menu Play now closes the modal (async
+  // history.back) and navigates to Now Playing in the same task.
+  // One Back must return to Library, never the Stay/Exit dialog.
+  await page.locator("#trackList .track .menu-dot").nth(1).click();
+  await page.waitForTimeout(300);
+  await page.click('#modalBody [data-a="play"]');
+  await page.waitForTimeout(500);
+  assert.equal(await page.isHidden("#view-now"), false, "B1: Play now shows Now Playing");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "playBtn",
+    "B8: focus lands on play button after Play now");
+  await page.goBack();
+  await page.waitForTimeout(500);
+  assert.equal(await page.isHidden("#view-library"), false, "B1: one Back returns to Library");
+  assert.equal(await page.evaluate(() => !!document.querySelector(".arj-back-dialog")), false,
+    "B1: no Stay/Exit dialog after Play now + Back");
+
+  // B1 regression: creating the first playlist from Add-to-playlist
+  // closes the modal and navigates to Playlists in the same task.
+  await page.locator("#trackList .track .menu-dot").nth(0).click();
+  await page.waitForTimeout(300);
+  await page.click('#modalBody [data-a="playlist"]');
+  await page.waitForTimeout(300);
+  await page.fill("#plName", "First Mix");
+  await page.click("#plCreate");
+  await page.waitForTimeout(500);
+  assert.equal(await page.isHidden("#view-playlists"), false, "B1: first playlist shows Playlists");
+  assert.match(await page.textContent("#playlistList"), /First Mix/);
+  await page.goBack();
+  await page.waitForTimeout(500);
+  assert.equal(await page.isHidden("#view-library"), false, "B1: one Back from Playlists returns to Library");
+  assert.equal(await page.evaluate(() => !!document.querySelector(".arj-back-dialog")), false,
+    "B1: no Stay/Exit dialog after playlist create + Back");
+
+  // B4 regression: exit prompt must warn about unsaved modal edits,
+  // Cancel must ask Discard/Keep, and history Back must not lose them.
+  await page.click('#bottomNav [data-view="playlists"]');
+  await page.waitForTimeout(300);
+  await page.click("#newPlaylistBtn");
+  await page.waitForTimeout(300);
+  await page.fill("#plName", "Unsaved Mix");
+  await page.evaluate(() => { window.__exitPromise = window.__arjRequestExit(); });
+  await page.waitForTimeout(300);
+  assert.match(await page.textContent(".arj-back-dialog"), /unsaved changes in the open form/,
+    "B4: exit prompt warns about dirty modal");
+  await page.locator(".arj-back-dialog button", { hasText: "Stay" }).click();
+  await page.waitForTimeout(200);
+  assert.equal(await page.inputValue("#plName"), "Unsaved Mix", "B4: Stay preserves dirty modal");
+  await page.click("#plCancel");
+  await page.waitForTimeout(300);
+  assert.match(await page.textContent(".arj-back-dialog"), /Discard unsaved changes/,
+    "minor: Cancel asks Discard/Keep editing");
+  await page.locator(".arj-back-dialog button", { hasText: "Keep editing" }).click();
+  await page.waitForTimeout(200);
+  await page.goBack();
+  await page.waitForTimeout(500);
+  assert.match(await page.textContent(".arj-back-dialog"), /Discard unsaved changes/,
+    "minor: history Back asks instead of discarding dirty modal");
+  await page.locator(".arj-back-dialog button", { hasText: "Discard" }).click();
+  await page.waitForTimeout(500);
+  assert.equal(await page.isHidden("#modalScrim"), true, "Discard closes modal");
+  await page.click('#bottomNav [data-view="library"]');
+  await page.waitForTimeout(300);
 
   // Play first track -> Now Playing, vinyl spinning, time advances
   await page.click("#trackList .track .track-main");
@@ -58,7 +131,7 @@ try {
   // Waveform computed (Rust/WASM or JS fallback) -> loudness badge appears
   await page.waitForFunction(() =>
     document.getElementById("nowBadges").textContent.includes("Loudness"), null, { timeout: 15000 });
-  await page.screenshot({ path: "/home/hatch/workspace/arjo-music/screenshots/now-playing-mobile.png" });
+  await page.screenshot({ path: path.join(shotDir, "now-playing-mobile.png") });
 
   // Seek via slider, pause, resume
   await page.evaluate(() => {
@@ -89,6 +162,11 @@ try {
   await page.fill("#lyricsText", "Driving through the red horizon");
   await page.click("#lyricsSaveBtn");
   await page.waitForTimeout(300);
+  // B4: Android Back closes the open Lyrics panel in place.
+  assert.equal(await page.evaluate(() => window.__arjBack()), "handled",
+    "B4: Back handled by open panel");
+  assert.equal(await page.isHidden("#lyricsPanel"), true, "B4: lyrics panel closed by Back");
+  assert.equal(await page.isHidden("#view-now"), false, "B4: still on Now Playing");
 
   // EQ slider -> Custom (must survive reload, checked below)
   await page.evaluate(() => {
@@ -101,6 +179,11 @@ try {
   await page.click("#queueBtn");
   await page.waitForTimeout(300);
   assert.match(await page.textContent("#queueList"), /Midnight Drive|Red Horizon/);
+  // B4: browser Back closes the Queue panel, next Back leaves the view.
+  await page.goBack();
+  await page.waitForTimeout(400);
+  assert.equal(await page.isHidden("#queuePanel"), true, "B4: queue panel closed by Back");
+  assert.equal(await page.isHidden("#view-now"), false, "B4: Back stayed on Now Playing");
 
   // Library search + favorites filter
   await page.click('#bottomNav [data-view="library"]');
@@ -137,7 +220,7 @@ try {
   await page.click("#atDone");
   await page.waitForTimeout(300);
   assert.match(await page.textContent("#playlistList"), /2 tracks/);
-  await page.screenshot({ path: "/home/hatch/workspace/arjo-music/screenshots/playlists-mobile.png" });
+  await page.screenshot({ path: path.join(shotDir, "playlists-mobile.png") });
 
   // More: stats + guide + about
   await page.click('#bottomNav [data-view="more"]');
@@ -184,7 +267,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.click('#bottomNav [data-view="library"]');
   await page.waitForTimeout(500);
-  await page.screenshot({ path: "/home/hatch/workspace/arjo-music/screenshots/library-desktop.png" });
+  await page.screenshot({ path: path.join(shotDir, "library-desktop.png") });
   const overflow2 = await page.evaluate(() =>
     document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert.ok(overflow2 <= 1, "desktop overflow px: " + overflow2);
@@ -200,6 +283,23 @@ try {
   }));
   assert.ok(ctl.overflow <= 1, "320px overflow: " + ctl.overflow);
   assert.ok(ctl.minCtl >= 44, "control target px: " + ctl.minCtl);
+
+  // Brand must never clip/overflow at small phone widths
+  for (const w of [280, 320, 360, 412]) {
+    await page.setViewportSize({ width: w, height: 700 });
+    await page.waitForTimeout(150);
+    const brand = await page.evaluate(() => {
+      const strong = document.querySelector("#topbar .brand-text strong");
+      const imp = document.getElementById("importBtn").getBoundingClientRect();
+      return { overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        clipped: strong.scrollWidth - strong.clientWidth,
+        importRight: imp.right, vw: innerWidth };
+    });
+    assert.ok(brand.overflow <= 1, w + "px doc overflow: " + brand.overflow);
+    assert.ok(brand.clipped <= 1, w + "px brand clipped: " + brand.clipped);
+    assert.ok(brand.importRight <= brand.vw + 1, w + "px import offscreen");
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
 
   // Hostile import: XSS filename is inert text, corrupt/empty files reported
   await page.click('#bottomNav [data-view="library"]');
