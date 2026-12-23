@@ -24,14 +24,14 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:10px}
 .bg-orbs{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
-.orb{position:absolute;border-radius:50%;filter:blur(46px);opacity:.5;animation:drift 16s ease-in-out infinite alternate}
+.orb{position:absolute;border-radius:50%;background:radial-gradient(circle,currentColor,transparent 70%);opacity:.5;animation:drift 16s ease-in-out infinite alternate}
 .orb-a{width:340px;height:340px;background:rgba(225,6,32,.5);top:-120px;right:-80px}
 .orb-b{width:260px;height:260px;background:rgba(245,183,49,.34);top:38%;left:-120px;animation-delay:-6s}
 .orb-c{width:220px;height:220px;background:rgba(255,64,84,.34);bottom:-90px;right:16%;animation-delay:-11s}
 @keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(-46px,38px) scale(1.14)}}
 
 #topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;
-  padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:rgba(10,10,14,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+  padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:rgba(10,10,14,.82);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:11px;min-width:0}
 .brand img{border-radius:13px;box-shadow:0 8px 22px rgba(225,6,32,.4)}
 .brand-text{display:flex;flex-direction:column;line-height:1.15;min-width:0}
@@ -244,14 +244,14 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bor
 #miniProgress{position:absolute;left:0;bottom:0;height:3px;width:0;background:linear-gradient(90deg,var(--gold),var(--red-l));transition:width .3s linear}
 
 #bottomNav{position:fixed;left:0;right:0;bottom:0;z-index:41;height:calc(var(--nav-h) + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,1fr);
-  background:rgba(12,10,16,.92);backdrop-filter:blur(16px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  background:rgba(12,10,16,.92);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 #bottomNav button{background:none;border:0;color:var(--faint);font-size:13px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px}
 #bottomNav button span{font-size:22px;line-height:1}
 #bottomNav button.active{color:var(--gold-l)}
 #bottomNav button.active span{color:var(--red-l);text-shadow:0 0 16px rgba(225,6,32,.9);transform:scale(1.18)}
 #bottomNav button span{transition:transform .2s}
 
-#modalScrim{position:fixed;inset:0;z-index:60;background:rgba(4,3,7,.72);backdrop-filter:blur(5px);
+#modalScrim{position:fixed;inset:0;z-index:60;background:rgba(4,3,7,.72);
   display:grid;place-items:end center;padding:14px}
 #modal{width:min(620px,100%);max-height:86vh;max-height:86dvh;overflow:auto;border-radius:26px;padding:20px;
   background:linear-gradient(165deg,#211522,#121017 55%);border:1px solid rgba(255,64,84,.55);box-shadow:var(--shadow);
@@ -316,7 +316,7 @@ body.reduced-motion .row-eq span,body.reduced-motion .mini-eq span{animation:non
 /* Hamburger drawer */
 #menuBtn{flex-shrink:0;font-size:22px}
 #topbar .brand{flex:1}
-#drawerScrim{position:fixed;inset:0;z-index:48;background:rgba(4,3,7,.66);backdrop-filter:blur(4px);
+#drawerScrim{position:fixed;inset:0;z-index:48;background:rgba(4,3,7,.66);
   opacity:0;transition:opacity .3s ease}
 #drawerScrim.show{opacity:1}
 #drawer{position:fixed;top:0;left:0;bottom:0;z-index:49;width:min(320px,86vw);padding:18px 16px;

@@ -95,7 +95,7 @@
     "release:assemble": "node tools/assemble-release.mjs",
     "smoke": "node tests/browser-check.mjs",
     "start": "electron .",
-    "test": "node --test tests/arjo-music.test.mjs tests/back-law.test.mjs tests/permanent-tests.test.mjs tests/linux.test.mjs tests/fixes-102.test.mjs tests/fixes-103.test.mjs tests/qwen-pingpong.test.mjs tests/qwen-c1c6.test.mjs tests/qwen-minors.test.mjs tests/qwen-recheck8.test.mjs tests/qwen-recheck9.test.mjs tests/qwen-recheck10.test.mjs tests/qwen-recheck11.test.mjs"
+    "test": "node --test tests/arjo-music.test.mjs tests/back-law.test.mjs tests/permanent-tests.test.mjs tests/linux.test.mjs tests/fixes-102.test.mjs tests/fixes-103.test.mjs tests/qwen-pingpong.test.mjs tests/qwen-c1c6.test.mjs tests/qwen-minors.test.mjs tests/qwen-recheck8.test.mjs tests/qwen-recheck9.test.mjs tests/qwen-recheck10.test.mjs tests/qwen-recheck11.test.mjs tests/fixes-105.test.mjs"
   },
-  "version": "1.0.4"
+  "version": "1.0.5"
 }

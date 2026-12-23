@@ -1,10 +1,10 @@
 # ARJO Music — User Guide
 
-**Current version:** 1.0.4 (2026-12-19) · **Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/arjo-music/releases) (tag `v1.0.4`)
+**Current version:** 1.0.5 (2026-12-24) · **Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/arjo-music/releases) (tag `v1.0.5`)
 
 ARJO Music for Android and Linux by A.R.J. This guide is also available inside the app (menu → User guide).
 
-Download `ARJO-Music-1.0.4-android.apk` for Android (signed with the A.R.J Android release key), or `ARJO-Music-1.0.4-linux-x86_64.AppImage` / `ARJO-Music-1.0.4-linux-amd64.deb` for Linux (unsigned) from the official GitHub Releases page above, and verify every asset against `SHA256SUMS` before installing. There is no Web/PWA release.
+Download `ARJO-Music-1.0.5-android.apk` for Android (signed with the A.R.J Android release key), or `ARJO-Music-1.0.5-linux-x86_64.AppImage` / `ARJO-Music-1.0.5-linux-amd64.deb` for Linux (unsigned) from the official GitHub Releases page above, and verify every asset against `SHA256SUMS` before installing. There is no Web/PWA release.
 
 ## Start in one minute
 
@@ -112,7 +112,7 @@ There is no fake checkout in the app: nothing can be bought until an official pa
 
 ---
 
-ARJO Music 1.0.4 · Android & Linux · by A.R.J · https://github.com/ARJ-CODEX · Proprietary A.R.J license.
+ARJO Music 1.0.5 · Android & Linux · by A.R.J · https://github.com/ARJ-CODEX · Proprietary A.R.J license.
 
 ## ARJO Music on Linux
 

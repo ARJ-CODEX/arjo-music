@@ -2,6 +2,15 @@
 
 Official downloads: https://github.com/ARJ-CODEX/arjo-music/releases
 
+## 1.0.5 — 2026-12-24
+
+- Performance: removed `backdrop-filter` blur from the top bar, bottom
+  navigation, modal scrim and drawer scrim, and replaced the
+  `filter: blur()` background orbs with radial-gradient orbs. Backdrop
+  blur forces expensive full-surface repainting on every scroll and
+  animation frame; without it, scrolling and transitions stay smooth
+  on Android and Linux. No feature or data-format changes.
+
 ## 1.0.4 — 2026-12-19
 
 - Exit prompt now warns about unsaved edits inside an open modal

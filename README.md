@@ -9,11 +9,11 @@ no ads, no tracking — and no internet permission on Android.
 <!-- download-status:start -->
 ## Download
 
-**Current version:** 1.0.4 (2026-12-19)
+**Current version:** 1.0.5 (2026-12-24)
 
-**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/arjo-music/releases) (tag `v1.0.4`)
+**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/arjo-music/releases) (tag `v1.0.5`)
 
-Version 1.0.4 is a native Android and Linux release by A.R.J. Download `ARJO-Music-1.0.4-android.apk` for Android (signed with the A.R.J Android release key), or `ARJO-Music-1.0.4-linux-x86_64.AppImage` / `ARJO-Music-1.0.4-linux-amd64.deb` for Linux (unsigned) from the official GitHub Releases page above. There is no Web/PWA release.
+Version 1.0.5 is a native Android and Linux release by A.R.J. Download `ARJO-Music-1.0.5-android.apk` for Android (signed with the A.R.J Android release key), or `ARJO-Music-1.0.5-linux-x86_64.AppImage` / `ARJO-Music-1.0.5-linux-amd64.deb` for Linux (unsigned) from the official GitHub Releases page above. There is no Web/PWA release.
 
 ### Verify before installing
 
