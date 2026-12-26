@@ -2,6 +2,12 @@
 
 Official downloads: https://github.com/ARJ-CODEX/arjo-music/releases
 
+## 1.0.6 — 2026-12-26
+
+- A.R.J link icons updated: the GitHub, apps home (`arj-home.webp`), and
+  coffee donate (`arj-donate.webp`) icons in the menu and footer use the
+  current A.R.J artwork.
+
 ## 1.0.5 — 2026-12-24
 
 - Performance: removed `backdrop-filter` blur from the top bar, bottom

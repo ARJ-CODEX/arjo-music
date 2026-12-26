@@ -15,13 +15,13 @@ JAR = NB / "toolchain/android-sdk/platforms/android-35/android.jar"
 JDK = NB / "toolchain/jdk21"
 SIGN = ROOT / "native-signing"
 EXPECTED = "9aa27638b892a5b50a9501d4039a158b54abbb75e5b633234c76dacfa7e9afdc"
-VERSION = "1.0.5"
+VERSION = "1.0.6"
 PKG = "com.arj.arjomusic"
-RELEASE_NOTES = """# ARJO Music 1.0.5 for Android and Linux
+RELEASE_NOTES = """# ARJO Music 1.0.6 for Android and Linux
 
 A polished offline music player by A.R.J for your own audio files. No account, no streaming, no tracking.
 
-- New in 1.0.5: smoother scrolling and animations — removed backdrop blur from the top bar, bottom navigation, modal and drawer scrims, and replaced the blurred background orbs with gradient orbs, eliminating a major source of frame jank on Android and Linux. All 1.0.4 reliability and data-safety fixes are included.
+- New in 1.0.6: A.R.J link icons updated — the GitHub, apps home, and coffee donate icons in the menu and footer use the current A.R.J artwork. All 1.0.5 smoothness, reliability, and data-safety fixes are included.
 - On Linux, importing music, backups and playlists opens a native open dialog, and exporting a backup or playlist opens a native save dialog, so you choose exactly where each file is read from and written to. Closing the Linux window asks Stay or Exit first, and warns while music is playing.
 - Import many audio files at once; title/artist/album read from ID3 tags or file names, duration from the audio itself. Library stored privately on the device.
 - Flagship Now Playing stage: spinning vinyl with tonearm, real-time spectrum visualizer, waveform seeking computed from the track samples (Rust/WASM core with JavaScript fallback), loudness readout, animated equalizer bars.
@@ -31,7 +31,8 @@ A polished offline music player by A.R.J for your own audio files. No account, n
 - Hamburger drawer, bottom navigation, mini player, reduced-motion support, complete in-app guide.
 - Back law: Back on the main screen asks Stay/Exit; unsaved edits ask Discard/Keep editing instead of being lost silently.
 - The Android APK is signed with the A.R.J Android release key. The Linux AppImage and deb are unsigned.
-- Official downloads: https://github.com/ARJ-CODEX/arjo-music/releases (tag `v1.0.5`). Verify assets against `SHA256SUMS`.
+- To support A.R.J voluntarily, use the coffee icon in the app or the official donate page: https://arj-donate.pages.dev. The free version is complete.
+- Official downloads: https://github.com/ARJ-CODEX/arjo-music/releases (tag `v1.0.6`). Verify assets against `SHA256SUMS`.
 """
 import os
 env = dict(os.environ, JAVA_HOME=str(JDK),
@@ -41,7 +42,8 @@ env = dict(os.environ, JAVA_HOME=str(JDK),
 ASSETS = ["index.html", "style.css", "core.js", "app.js", "guide.js",
           "peaks-wasm.js", "locale-en.js", "manifest.webmanifest", "icon.svg",
           "icon-192.png", "icon-512.png", "icon-maskable-512.png",
-          "apple-touch-icon.png", "favicon.ico", "GUIDE.md", "LICENSE"]
+          "apple-touch-icon.png", "favicon.ico", "arj-home.webp",
+          "arj-donate.webp", "GUIDE.md", "LICENSE"]
 
 def run(cmd, **kw):
     subprocess.run([str(c) for c in cmd], check=True, env=env, **kw)
@@ -126,7 +128,7 @@ def main():
     pkg_info = re.search(
         r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'",
         badging).groups()
-    assert pkg_info == (PKG, "10005", VERSION), pkg_info
+    assert pkg_info == (PKG, "10006", VERSION), pkg_info
     final_dex = {c for c in dex_classes(dest)
                  if c.startswith("L" + PKG.replace(".", "/") + "/")}
     assert final_dex == expected, (final_dex, expected)

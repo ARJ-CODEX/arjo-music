@@ -9,17 +9,17 @@ no ads, no tracking — and no internet permission on Android.
 <!-- download-status:start -->
 ## Download
 
-**Current version:** 1.0.5 (2026-12-24)
+**Current version:** 1.0.6 (2026-12-26)
 
-**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/arjo-music/releases) (tag `v1.0.5`)
+**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/arjo-music/releases) (tag `v1.0.6`)
 
-Version 1.0.5 is a native Android and Linux release by A.R.J. Download `ARJO-Music-1.0.5-android.apk` for Android (signed with the A.R.J Android release key), or `ARJO-Music-1.0.5-linux-x86_64.AppImage` / `ARJO-Music-1.0.5-linux-amd64.deb` for Linux (unsigned) from the official GitHub Releases page above. There is no Web/PWA release.
+Version 1.0.6 is a native Android and Linux release by A.R.J. Download `ARJO-Music-1.0.6-android.apk` for Android (signed with the A.R.J Android release key), or `ARJO-Music-1.0.6-linux-x86_64.AppImage` / `ARJO-Music-1.0.6-linux-amd64.deb` for Linux (unsigned) from the official GitHub Releases page above. There is no Web/PWA release.
 
 ### Verify before installing
 
 - Download only from the official GitHub Releases page above.
 - Verify the SHA-256 checksum of every downloaded asset against `SHA256SUMS` published with this release before installing or running it; checksum verification does not replace code signing.
-- No Pro checkout, sponsor link, crypto gateway, or wallet address is configured in this release, and no payment is taken in the app. The free version is complete.
+- No Pro checkout is configured in this release and no payment is taken in the app. To support A.R.J voluntarily, use the coffee icon in the app or the official donate page: https://arj-donate.pages.dev. The free version is complete.
 - See [CHANGELOG.md](CHANGELOG.md) for version history and update notes. Back up or export your data before updating when the app provides an export option.
 <!-- download-status:end -->
 

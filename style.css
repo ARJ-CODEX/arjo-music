@@ -51,7 +51,7 @@ button{cursor:pointer}
 .ghost-btn.small{min-height:44px;padding:8px 13px;font-size:14px}
 .ghost-btn.danger{color:var(--red-l);border-color:var(--red-d)}
 
-#main{position:relative;z-index:1;max-width:880px;margin:0 auto;padding:18px 16px calc(var(--nav-h) + env(safe-area-inset-bottom) + 104px)}
+#main{position:relative;z-index:1;width:100%;max-width:880px;margin:0 auto;padding:18px 16px 28px}
 .view{animation:viewIn .38s cubic-bezier(.2,.9,.25,1)}
 @keyframes viewIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 h1{font-size:clamp(26px,6vw,40px);line-height:1.12;margin:0 0 8px;letter-spacing:.2px}
@@ -274,7 +274,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bor
   border-radius:15px;padding:12px 14px;margin-bottom:8px;font-weight:700}
 .pick-row small{display:block;color:var(--muted);font-weight:400}
 .pick-row>span{min-width:0;overflow-wrap:anywhere}
-#toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 92px);transform:translateX(-50%);z-index:70;max-width:min(92vw,520px);
+#toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 22px);transform:translateX(-50%);z-index:70;max-width:min(92vw,520px);
   background:linear-gradient(150deg,#2b1420,#17121e);border:1px solid var(--gold-d);color:var(--text);
   border-radius:16px;padding:13px 19px;font-weight:700;box-shadow:var(--shadow);animation:toastIn .3s ease;text-align:center}
 @keyframes toastIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
@@ -319,26 +319,26 @@ body.reduced-motion .row-eq span,body.reduced-motion .mini-eq span{animation:non
 #drawerScrim{position:fixed;inset:0;z-index:48;background:rgba(4,3,7,.66);
   opacity:0;transition:opacity .3s ease}
 #drawerScrim.show{opacity:1}
-#drawer{position:fixed;top:0;left:0;bottom:0;z-index:49;width:min(320px,86vw);padding:18px 16px;
+#drawer{position:fixed;top:0;left:0;bottom:0;z-index:49;width:min(320px,86vw);padding:14px 16px;
   display:flex;flex-direction:column;gap:6px;overflow-y:auto;
   background:linear-gradient(170deg,#2a0d16,#121017 46%,#171008);
   border-right:1px solid rgba(255,64,84,.55);box-shadow:24px 0 60px rgba(0,0,0,.6);
   transform:translateX(-105%);transition:transform .38s cubic-bezier(.2,.9,.25,1);visibility:hidden}
 #drawer.open{transform:none;visibility:visible}
-.drawer-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.drawer-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}
 .drawer-head img{border-radius:15px;box-shadow:0 10px 26px rgba(225,6,32,.45)}
 .drawer-head .brand-text{flex:1}
 #drawerClose{flex-shrink:0}
-.drawer-nav{display:flex;flex-direction:column;gap:7px}
-.drawer-nav button{display:flex;align-items:center;gap:14px;text-align:left;min-height:54px;padding:12px 15px;
+.drawer-nav{display:flex;flex-direction:column;gap:5px}
+.drawer-nav button{display:flex;align-items:center;gap:14px;text-align:left;min-height:46px;padding:8px 15px;
   background:rgba(28,24,34,.72);border:1px solid var(--line);border-radius:16px;font-weight:800;font-size:16.5px;
   transition:border-color .18s,transform .18s,background .18s}
 .drawer-nav button span{width:38px;height:38px;flex-shrink:0;display:grid;place-items:center;border-radius:12px;color:#ffffff;
   background:linear-gradient(150deg,var(--red),var(--red-d));font-size:18px}
 .drawer-nav button:hover{border-color:var(--red-l);transform:translateX(4px)}
 .drawer-nav button.active{border-color:var(--gold);background:rgba(245,183,49,.13)}
-.drawer-sep{height:1px;background:linear-gradient(90deg,transparent,var(--red),var(--gold),transparent);margin:14px 4px}
-.drawer-foot{margin-top:auto;color:var(--faint);font-size:13.5px;line-height:1.7;padding-top:18px}
+.drawer-sep{height:1px;background:linear-gradient(90deg,transparent,var(--red),var(--gold),transparent);margin:8px 4px}
+.drawer-foot{margin-top:auto;color:var(--faint);font-size:13.5px;line-height:1.55;padding-top:10px}
 .drawer-foot a{color:var(--gold)}
 body.reduced-motion #drawer,body.reduced-motion #drawerScrim{transition-duration:.001s!important}
 @media (prefers-reduced-motion:reduce){#drawer,#drawerScrim{transition-duration:.001s!important}}
@@ -349,7 +349,6 @@ body.reduced-motion #drawer,body.reduced-motion #drawerScrim{transition-duration
 .about-hero{text-align:center}
 .about-hero img{border-radius:24px}
 .about-hero h3{margin-top:10px}
-.gold-link{color:var(--gold)}
 
 @media (max-width:380px){
   #topbar{flex-wrap:wrap}
@@ -359,3 +358,31 @@ body.reduced-motion #drawer,body.reduced-motion #drawerScrim{transition-duration
   .brand-text strong{font-size:16px}
   #importBtn{padding:11px 9px;font-size:13.5px}
 }
+
+/* A.R.J links: GitHub, apps home, donate. Menu-only placement: this app
+   already has a bottom navigation bar and a mini-player above it, so a
+   bottom pill would float over content or need a ~176px reserved strip
+   (~258px with the mini-player) and wreck the layout. The three icons
+   live in the drawer footer above "© A.R.J" (no year) instead, in flow
+   after the menu items, so they can never overlap text or controls. */
+.arj-links{display:flex;align-items:center;justify-content:center;gap:14px}
+.arj-links a{width:46px;height:46px;flex:none;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#f6d365;background:linear-gradient(160deg,#23232f,#101016);border:1px solid rgba(232,183,58,.55);box-shadow:0 8px 20px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,240,190,.28);transition:transform .18s cubic-bezier(.2,.9,.25,1),border-color .18s}
+.arj-links a:hover{transform:translateY(-2px) scale(1.04);border-color:#e01e2b}
+.arj-links a:active{transform:scale(.93)}
+.arj-links svg{width:25px;height:25px;fill:currentColor}
+.arj-links img{width:100%;height:100%;object-fit:cover;display:block}
+.drawer-foot .arj-links{margin:6px 0}
+.drawer-foot p{margin:0}
+body:has(#miniPlayer:not([hidden])) #toast{bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 94px)}
+/* Reserved bottom strip for the existing chrome: 100dvh shell, #main is
+   the scroller and ends above the bottom navigation (and above the
+   mini-player while it is visible), so content never slides under the
+   nav or the mini-player at any scroll position. */
+html,body{height:100dvh;overflow:hidden}
+body{display:flex;flex-direction:column}
+#topbar{flex:none}
+#main{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom))}
+body:has(#miniPlayer:not([hidden])) #main{margin-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 92px)}
+@media(prefers-reduced-motion:reduce){.arj-links a{transition:none}}
+body.reduced-motion .arj-links a{transition:none}
+.arj-copy{margin:2px 0 8px;text-align:center;color:var(--faint);font-size:11px;letter-spacing:.4px}

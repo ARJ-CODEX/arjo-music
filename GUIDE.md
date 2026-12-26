@@ -1,10 +1,10 @@
 # ARJO Music — User Guide
 
-**Current version:** 1.0.5 (2026-12-24) · **Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/arjo-music/releases) (tag `v1.0.5`)
+**Current version:** 1.0.6 (2026-12-26) · **Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/arjo-music/releases) (tag `v1.0.6`)
 
 ARJO Music for Android and Linux by A.R.J. This guide is also available inside the app (menu → User guide).
 
-Download `ARJO-Music-1.0.5-android.apk` for Android (signed with the A.R.J Android release key), or `ARJO-Music-1.0.5-linux-x86_64.AppImage` / `ARJO-Music-1.0.5-linux-amd64.deb` for Linux (unsigned) from the official GitHub Releases page above, and verify every asset against `SHA256SUMS` before installing. There is no Web/PWA release.
+Download `ARJO-Music-1.0.6-android.apk` for Android (signed with the A.R.J Android release key), or `ARJO-Music-1.0.6-linux-x86_64.AppImage` / `ARJO-Music-1.0.6-linux-amd64.deb` for Linux (unsigned) from the official GitHub Releases page above, and verify every asset against `SHA256SUMS` before installing. There is no Web/PWA release.
 
 ## Start in one minute
 
@@ -106,13 +106,13 @@ Library empty after reinstall: app storage was cleared. Re-import your files, th
 
 ## Pro and sponsoring
 
-ARJO Music's core player is complete and free. A Pro tier (native background playback with lock-screen controls, advanced library tools) and sponsor options are being prepared by A.R.J; see About and Pro in More.
+ARJO Music's core player is complete and free. A Pro tier (native background playback with lock-screen controls, advanced library tools) is being prepared by A.R.J; see About and Pro in More.
 
-There is no fake checkout in the app: nothing can be bought until an official payment path is announced at github.com/ARJ-CODEX.
+There is no fake checkout in the app and Pro cannot be bought yet. To support A.R.J voluntarily, tap the coffee icon in the menu — it opens the official donate page (arj-donate.pages.dev). Never send payment to any other page or address claiming to represent ARJO Music or A.R.J.
 
 ---
 
-ARJO Music 1.0.5 · Android & Linux · by A.R.J · https://github.com/ARJ-CODEX · Proprietary A.R.J license.
+ARJO Music 1.0.6 · Android & Linux · by A.R.J · Proprietary A.R.J license.
 
 ## ARJO Music on Linux
 

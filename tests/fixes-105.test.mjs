@@ -15,16 +15,17 @@ test("1.0.5: no backdrop-filter or blur filter in shipped CSS", () => {
   assert.match(css, /\.orb\{[^}]*radial-gradient/);
 });
 
-test("1.0.5: version consistent everywhere current", () => {
-  assert.equal(JSON.parse(read("package.json")).version, "1.0.5");
+test("1.0.6: version consistent everywhere current", () => {
+  assert.equal(JSON.parse(read("package.json")).version, "1.0.6");
   assert.match(read("android/AndroidManifest.xml"),
-    /versionCode="10005" android:versionName="1\.0\.5"/);
-  assert.match(read("android/build.py"), /VERSION = "1\.0\.5"/);
+    /versionCode="10006" android:versionName="1\.0\.6"/);
+  assert.match(read("android/build.py"), /VERSION = "1\.0\.6"/);
   for (const f of ["README.md", "GUIDE.md", "guide.js", "index.html", "app.js"]) {
-    assert.doesNotMatch(read(f), /1\.0\.4/, f + " still mentions 1.0.4");
-    assert.match(read(f), /1\.0\.5/, f + " mentions 1.0.5");
+    assert.doesNotMatch(read(f), /1\.0\.5/, f + " still mentions 1.0.5");
+    assert.match(read(f), /1\.0\.6/, f + " mentions 1.0.6");
   }
   const changelog = read("CHANGELOG.md");
-  assert.equal(changelog.split("## 1.0.5").length - 1, 1);
+  assert.equal(changelog.split("## 1.0.6").length - 1, 1);
+  assert.equal(changelog.split("## 1.0.5").length - 1, 1, "history kept");
   assert.equal(changelog.split("## 1.0.4").length - 1, 1, "history kept");
 });

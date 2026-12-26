@@ -216,7 +216,7 @@ test("open dialog enforces per-kind size caps", async () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test("renderer wires native open/save + exit, package is 1.0.5 linux-ready", () => {
+test("renderer wires native open/save + exit, package is 1.0.6 linux-ready", () => {
   const app = read("app.js"), preload = read("preload.js");
   assert.match(app, /ArjNative\.saveFile/);
   assert.match(app, /ArjNative\.openFiles/);
@@ -230,7 +230,7 @@ test("renderer wires native open/save + exit, package is 1.0.5 linux-ready", () 
   assert.match(preload, /arj:open-files/);
   assert.match(preload, /arj:exit/);
   const pkg = JSON.parse(read("package.json"));
-  assert.equal(pkg.version, "1.0.5");
+  assert.equal(pkg.version, "1.0.6");
   assert.equal(pkg.author, "A.R.J");
   assert.equal(pkg.main, "main.js");
   const targets = pkg.build.linux.target.map((x) => x.target).sort();
@@ -239,8 +239,8 @@ test("renderer wires native open/save + exit, package is 1.0.5 linux-ready", () 
                    "peaks-wasm.js", "guide.js", "locale-en.js"]) {
     assert.ok(pkg.build.files.includes(f), f + " packaged");
   }
-  assert.match(read("android/AndroidManifest.xml"), /versionCode="10005" android:versionName="1\.0\.5"/);
+  assert.match(read("android/AndroidManifest.xml"), /versionCode="10006" android:versionName="1\.0\.6"/);
   assert.match(read("GUIDE.md"), /ARJO Music on Linux/);
   assert.match(read("guide.js"), /ARJO Music on Linux/);
-  assert.match(read("README.md"), /1\.0\.5-linux-x86_64\.AppImage/);
+  assert.match(read("README.md"), /1\.0\.6-linux-x86_64\.AppImage/);
 });

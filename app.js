@@ -333,7 +333,7 @@
       else if (push === "replace") history.replaceState({ view: view }, "");
       else history.pushState({ view: view }, "");
     }
-    window.scrollTo({ top: 0, behavior: document.body.classList.contains("reduced-motion") ? "auto" : "smooth" });
+    $("main").scrollTo({ top: 0, behavior: document.body.classList.contains("reduced-motion") ? "auto" : "smooth" });
   }
   document.querySelectorAll("#bottomNav button").forEach(function (b) {
     b.addEventListener("click", function () { showView(b.dataset.view); });
@@ -837,15 +837,16 @@
   function aboutModal(replaceHistory) {
     openModal("About & Pro",
       '<div class="about-hero"><img src="icon-192.png" alt="" width="92" height="92">' +
-      "<h3>ARJO Music 1.0.5</h3>" +
+      "<h3>ARJO Music 1.0.6</h3>" +
       '<p class="panel-note">A polished offline player for your own audio files.<br>ARJO brand · by A.R.J · Android & Linux</p></div>' +
       '<div class="guide-sec"><h4>Free, complete core</h4><p>Library, playlists, queue, shuffle and repeat, ' +
       "5-band equalizer with presets, real-time visualizer, waveform seeking, lyrics, sleep timer, stats and backup — all free, all offline.</p></div>" +
       '<div class="guide-sec"><h4>Pro — in preparation</h4><p>Planned Pro: native background playback with ' +
-      "lock-screen controls, advanced library tools and priority features. Sponsor and crypto payment options are being prepared by A.R.J.</p>" +
+      "lock-screen controls, advanced library tools and priority features.</p>" +
       "<p>Nothing can be bought inside this version and there is no checkout button — by design. " +
-      "When an official payment path opens it will be announced at " +
-      '<a href="https://github.com/ARJ-CODEX" target="_blank" rel="noopener" class="gold-link">github.com/ARJ-CODEX</a>.</p></div>' +
+      "To support A.R.J voluntarily, tap the coffee icon in the menu — it opens the official " +
+      "donate page (arj-donate.pages.dev). Never send payment to any other page or address " +
+      "claiming to represent ARJO Music or A.R.J.</p></div>" +
       '<div class="guide-sec"><h4>License</h4><p>Proprietary A.R.J license. Copyright (c) A.R.J. All rights reserved. ' +
       "Only import audio you have the right to play.</p></div>", null, replaceHistory);
   }

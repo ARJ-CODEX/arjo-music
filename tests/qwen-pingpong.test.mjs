@@ -213,7 +213,7 @@ test("renderer/android/css/docs ping-pong fixes are wired", () => {
   }
   assert.doesNotMatch(read("tests/browser-check.mjs"), /\/home\/hatch/);
   const pkg = JSON.parse(read("package.json"));
-  assert.equal(pkg.version, "1.0.5", "final release version");
+  assert.equal(pkg.version, "1.0.6", "final release version");
   assert.match(pkg.devDependencies.electron, /^\^45\./);
   const lock = JSON.parse(read("package-lock.json"));
   assert.match(lock.packages["node_modules/electron"].version, /^45\./);

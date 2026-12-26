@@ -72,7 +72,7 @@ test("B6/B7: Linux import batch cap, fewer copies, deb depends", () => {
                      "libgtk-3-0 | libgtk-3-0t64", "libasound2 | libasound2t64"]) {
     assert.ok(depends.includes(dep), "deb depends: " + dep);
   }
-  assert.equal(pkg.version, "1.0.5", "final release version");
+  assert.equal(pkg.version, "1.0.6", "final release version");
 });
 
 test("hygiene: 1.0.4 changelog section", () => {
