@@ -2,6 +2,10 @@
 
 Official downloads: https://github.com/ARJ-CODEX/arjo-music/releases
 
+## 1.0.7 — 2026-12-27
+
+- Interface cleanup: the redundant author label was removed from the app interface. The © A.R.J line and the GitHub, apps home, and coffee donate icons remain in place.
+
 ## 1.0.6 — 2026-12-26
 
 - A.R.J link icons updated: the GitHub, apps home (`arj-home.webp`), and

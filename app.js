@@ -837,8 +837,8 @@
   function aboutModal(replaceHistory) {
     openModal("About & Pro",
       '<div class="about-hero"><img src="icon-192.png" alt="" width="92" height="92">' +
-      "<h3>ARJO Music 1.0.6</h3>" +
-      '<p class="panel-note">A polished offline player for your own audio files.<br>ARJO brand · by A.R.J · Android & Linux</p></div>' +
+      "<h3>ARJO Music 1.0.7</h3>" +
+      '<p class="panel-note">A polished offline player for your own audio files.<br>ARJO brand · Android & Linux</p></div>' +
       '<div class="guide-sec"><h4>Free, complete core</h4><p>Library, playlists, queue, shuffle and repeat, ' +
       "5-band equalizer with presets, real-time visualizer, waveform seeking, lyrics, sleep timer, stats and backup — all free, all offline.</p></div>" +
       '<div class="guide-sec"><h4>Pro — in preparation</h4><p>Planned Pro: native background playback with ' +
